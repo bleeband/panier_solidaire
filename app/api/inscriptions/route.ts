@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "../../generated/prisma/client";
+import { creerJetonGestion } from "@/lib/gestion-inscription";
 
 const texte = (valeur: unknown) => typeof valeur === "string" ? valeur.trim() : "";
 
@@ -29,6 +30,7 @@ export async function POST(request: Request) {
         disponibilites: texte(data.disponibilites) || null,
         taches_preferees: texte(data.taches) || null,
     };
+    const gestion = creerJetonGestion();
 
     // La capacité doit être vérifiée dans la même transaction que l'inscription.
     for (let tentative = 1; tentative <= 3; tentative++) {
@@ -49,14 +51,16 @@ export async function POST(request: Request) {
 
                 const inscription = await tx.inscription.create({
                     data: {
+                        gestion_token_hash: gestion.hash,
                         quart: { connect: { id: quart.id } },
-                        benevole: courriel
-                            ? { connectOrCreate: { where: { courriel }, create: nouveauBenevole } }
-                            : { create: nouveauBenevole },
+                        benevole: { create: nouveauBenevole },
                     },
                 });
 
-                return Response.json({ inscriptionId: inscription.id }, { status: 201 });
+                return Response.json(
+                    { inscriptionId: inscription.id, gestionToken: gestion.jeton },
+                    { status: 201, headers: { "Cache-Control": "no-store" } },
+                );
             }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
         } catch (error) {
             if (error instanceof Prisma.PrismaClientKnownRequestError) {

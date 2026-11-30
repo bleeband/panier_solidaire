@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
 
 type Quart = {
   id: string;
@@ -20,6 +20,9 @@ type Coordonnees = {
   disponibilites: string;
   taches: string;
 };
+
+type GestionInscription = { inscriptionId: string; gestionToken: string };
+type EtatReprise = "inactive" | "chargement" | "prete" | "erreur";
 
 const CLE_BROUILLON = "panier-solidaire.inscription-benevole.v1";
 const COORDONNEES_VIDES: Coordonnees = {
@@ -41,6 +44,17 @@ const formatDate = (date: string) =>
 
 const texte = (valeur: unknown) => typeof valeur === "string" ? valeur.trim() : "";
 
+const preuveValide = (valeur: unknown): valeur is GestionInscription => {
+  const preuve = valeur as Partial<GestionInscription> | null;
+  return typeof preuve?.inscriptionId === "string" && typeof preuve.gestionToken === "string";
+};
+
+const lirePreuves = (sauvegarde: unknown) => {
+  if (preuveValide(sauvegarde)) return [sauvegarde];
+  const liste = (sauvegarde as { inscriptions?: unknown[] } | null)?.inscriptions;
+  return Array.isArray(liste) ? liste.filter(preuveValide) : [];
+};
+
 export default function Home() {
   const [coordonnees, setCoordonnees] = useState(COORDONNEES_VIDES);
   const [ancienBrouillon, setAncienBrouillon] = useState(false);
@@ -51,14 +65,68 @@ export default function Home() {
   const [envoi, setEnvoi] = useState(false);
   const [message, setMessage] = useState("");
   const [confirmation, setConfirmation] = useState<{ prenom: string; quart: Quart } | null>(null);
+  const [gestion, setGestion] = useState<GestionInscription | null>(null);
+  const [preuves, setPreuves] = useState<GestionInscription[]>([]);
+  const [preuveActive, setPreuveActive] = useState<GestionInscription | null>(null);
+  const [etatReprise, setEtatReprise] = useState<EtatReprise>("inactive");
+  const [quartEnregistreId, setQuartEnregistreId] = useState("");
+
+  const conserverPreuves = useCallback((liste: GestionInscription[]) => {
+    if (liste.length === 0) {
+      window.localStorage.removeItem(CLE_BROUILLON);
+    } else {
+      window.localStorage.setItem(CLE_BROUILLON, JSON.stringify({ inscriptions: liste }));
+    }
+    setPreuves(liste);
+  }, []);
+
+  const reprendreInscription = useCallback(async (preuve: GestionInscription) => {
+    setPreuveActive(preuve);
+    setEtatReprise("chargement");
+    setMessage("");
+
+    try {
+      const reponse = await fetch(`/api/inscriptions/${preuve.inscriptionId}`, {
+        headers: { Authorization: `Bearer ${preuve.gestionToken}` },
+        cache: "no-store",
+      });
+      if (!reponse.ok) throw new Error();
+
+      const inscription = await reponse.json();
+      setCoordonnees({
+        prenom: texte(inscription.prenom), nom: texte(inscription.nom),
+        telephone: texte(inscription.telephone), courriel: texte(inscription.courriel),
+        disponibilites: texte(inscription.disponibilites), taches: texte(inscription.taches),
+      });
+      const quartExistant = texte(inscription.quartId);
+      setQuartId(quartExistant);
+      setQuartEnregistreId(quartExistant);
+      setGestion(preuve);
+      setConfirmation(null);
+      setEtatReprise("prete");
+    } catch {
+      setGestion(null);
+      setQuartEnregistreId("");
+      setEtatReprise("erreur");
+      setMessage("Impossible de reprendre cette inscription. Réessaie ou oublie sa preuve locale.");
+    }
+  }, []);
 
   useEffect(() => {
-    const hydratation = window.setTimeout(() => {
+    const hydratation = window.setTimeout(async () => {
       try {
         const brut = window.localStorage.getItem(CLE_BROUILLON);
         if (!brut) return;
 
-        const profil = JSON.parse(brut)?.profil;
+        const sauvegarde = JSON.parse(brut);
+        const preuvesSauvegardees = lirePreuves(sauvegarde);
+        if (preuvesSauvegardees.length > 0) {
+          setPreuves(preuvesSauvegardees);
+          await reprendreInscription(preuvesSauvegardees.at(-1)!);
+          return;
+        }
+
+        const profil = sauvegarde?.profil;
         const [prenom, ...nom] = texte(profil?.nomComplet).split(/\s+/);
         if (!prenom) return;
 
@@ -77,7 +145,7 @@ export default function Home() {
     }, 0);
 
     return () => window.clearTimeout(hydratation);
-  }, []);
+  }, [reprendreInscription]);
 
   useEffect(() => {
     const controle = new AbortController();
@@ -103,7 +171,7 @@ export default function Home() {
   }, [actualisation]);
 
   const rechargerQuarts = () => {
-    setQuartId("");
+    setQuartId(quartEnregistreId);
     setQuarts(null);
     setErreurQuarts(false);
     setActualisation((valeur) => valeur + 1);
@@ -115,8 +183,17 @@ export default function Home() {
 
   const effacerBrouillon = () => {
     try {
-      window.localStorage.removeItem(CLE_BROUILLON);
+      const preuve = gestion ?? preuveActive;
+      const restantes = preuve
+        ? preuves.filter((option) => option.inscriptionId !== preuve.inscriptionId)
+        : preuves;
+      conserverPreuves(restantes);
       setAncienBrouillon(false);
+      setGestion(null);
+      setPreuveActive(null);
+      setEtatReprise("inactive");
+      setQuartEnregistreId("");
+      setQuartId("");
       setCoordonnees(COORDONNEES_VIDES);
       setMessage("");
     } catch {
@@ -124,9 +201,20 @@ export default function Home() {
     }
   };
 
+  const nouvelleInscription = () => {
+    setGestion(null);
+    setPreuveActive(null);
+    setEtatReprise("inactive");
+    setQuartEnregistreId("");
+    setQuartId("");
+    setCoordonnees(COORDONNEES_VIDES);
+    setConfirmation(null);
+    setMessage("");
+  };
+
   const sauvegarder = async (evenement: FormEvent<HTMLFormElement>) => {
     evenement.preventDefault();
-    if (envoi || confirmation) return;
+    if (envoi || confirmation || etatReprise === "chargement" || etatReprise === "erreur") return;
     setMessage("");
 
     const champs = {
@@ -149,7 +237,7 @@ export default function Home() {
     }
 
     const quart = quarts?.find((option) => option.id === quartId);
-    if (!quart || quart.placesRestantes <= 0) {
+    if (!quart || (!gestion && quart.placesRestantes <= 0)) {
       setMessage("Choisis un quart qui a encore une place disponible.");
       return;
     }
@@ -157,16 +245,33 @@ export default function Home() {
     setEnvoi(true);
 
     try {
-      const reponse = await fetch("/api/inscriptions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+      const reponse = await fetch(gestion ? `/api/inscriptions/${gestion.inscriptionId}` : "/api/inscriptions", {
+        method: gestion ? "PATCH" : "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(gestion ? { Authorization: `Bearer ${gestion.gestionToken}` } : {}),
+        },
         body: JSON.stringify({ ...champs, quartId: quart.id }),
       });
       const resultat = await reponse.json().catch(() => null);
 
-      if (reponse.status === 201 && typeof resultat?.inscriptionId === "string") {
+      if ([200, 201].includes(reponse.status) && typeof resultat?.inscriptionId === "string") {
         try {
-          window.localStorage.removeItem(CLE_BROUILLON);
+          const preuve = gestion ?? {
+            inscriptionId: resultat.inscriptionId,
+            gestionToken: resultat.gestionToken,
+          };
+          if (typeof preuve.gestionToken === "string") {
+            const prochaines = [
+              ...preuves.filter((option) => option.inscriptionId !== preuve.inscriptionId),
+              preuve,
+            ];
+            conserverPreuves(prochaines);
+            setPreuveActive(preuve);
+            setGestion(preuve);
+            setQuartEnregistreId(quart.id);
+            setEtatReprise("prete");
+          }
         } catch {
           // L'inscription est confirmée même si le stockage local est indisponible.
         }
@@ -276,7 +381,11 @@ export default function Home() {
                       name="quart"
                       value={quart.id}
                       checked={quartId === quart.id}
-                      disabled={places <= 0 || envoi || Boolean(confirmation)}
+                      disabled={
+                        (places <= 0 && quart.id !== quartEnregistreId) ||
+                        envoi ||
+                        Boolean(confirmation)
+                      }
                       onChange={() => setQuartId(quart.id)}
                     />
                     <span className="quart-date">{formatDate(quart.date)}</span>
@@ -296,12 +405,40 @@ export default function Home() {
           {!confirmation ? (
             <section className="formulaire" aria-labelledby="formulaire-inscription">
               <p className="surtitre">Tes coordonnées</p>
-              <h2 id="formulaire-inscription">M’inscrire à un quart</h2>
+              <h2 id="formulaire-inscription">{gestion ? "Modifier mon inscription" : "M’inscrire à un quart"}</h2>
+              {preuves.length > 0 ? (
+                <div className="avis">
+                  <strong>Mes inscriptions dans ce navigateur</strong>
+                  <p>Choisis une inscription à modifier ou crée une nouvelle inscription.</p>
+                  {preuves.map((preuve, index) => (
+                    <button
+                      className="secondaire"
+                      type="button"
+                      key={preuve.inscriptionId}
+                      onClick={() => void reprendreInscription(preuve)}
+                      disabled={envoi || etatReprise === "chargement"}
+                    >
+                      Inscription {index + 1}
+                    </button>
+                  ))}
+                  <button
+                    className="secondaire"
+                    type="button"
+                    onClick={nouvelleInscription}
+                    disabled={envoi || etatReprise === "chargement"}
+                  >
+                    Ajouter un autre quart
+                  </button>
+                </div>
+              ) : null}
               {ancienBrouillon ? (
                 <p>Les coordonnées de ton ancien brouillon ont été préremplies. Vérifie-les avant de t’inscrire.</p>
               ) : null}
               <form onSubmit={sauvegarder} aria-busy={envoi}>
-                <fieldset className="champs-inscription" disabled={envoi}>
+                <fieldset
+                  className="champs-inscription"
+                  disabled={envoi || etatReprise === "chargement" || etatReprise === "erreur"}
+                >
                   <div className="deux-colonnes">
                     <label>
                       Prénom
@@ -384,12 +521,26 @@ export default function Home() {
 
                 {message ? <p className="message" role="alert">{message}</p> : null}
 
-                <button className="primaire" type="submit" disabled={!quartId || envoi}>
-                  {envoi ? "Inscription en cours…" : "Confirmer mon inscription"}
+                <button
+                  className="primaire"
+                  type="submit"
+                  disabled={!quartId || envoi || etatReprise === "chargement" || etatReprise === "erreur"}
+                >
+                  {envoi ? "Enregistrement…" : gestion ? "Enregistrer mes changements" : "Confirmer mon inscription"}
                 </button>
-                {ancienBrouillon ? (
+                {etatReprise === "erreur" && preuveActive ? (
+                  <button
+                    className="secondaire"
+                    type="button"
+                    onClick={() => void reprendreInscription(preuveActive)}
+                    disabled={envoi}
+                  >
+                    Réessayer la reprise
+                  </button>
+                ) : null}
+                {ancienBrouillon || gestion || etatReprise === "erreur" ? (
                   <button className="secondaire" type="button" onClick={effacerBrouillon} disabled={envoi}>
-                    Effacer mon brouillon local
+                    Oublier cette inscription sur ce navigateur
                   </button>
                 ) : null}
               </form>

@@ -16,7 +16,7 @@ model Benevole {
   id               String  @id @default(uuid()) @db.Uuid
   nom              String  @db.VarChar(100)
   prenom           String  @db.VarChar(100)
-  courriel         String? @unique @db.VarChar(255)
+  courriel         String? @db.VarChar(255)
   telephone        String  @db.VarChar(20)
   disponibilites   String?
   taches_preferees String?
@@ -37,11 +37,12 @@ model Quart {
 }
 
 model Inscription {
-  id               String   @id @default(uuid()) @db.Uuid
-  benevole_id      String   @db.Uuid
-  quart_id         String   @db.Uuid
-  presence         Boolean?
-  date_inscription DateTime @default(now())
+  id                 String   @id @default(uuid()) @db.Uuid
+  benevole_id        String   @db.Uuid
+  quart_id           String   @db.Uuid
+  presence           Boolean?
+  date_inscription   DateTime @default(now())
+  gestion_token_hash String?  @unique @db.Char(64)
 
   benevole Benevole @relation(fields: [benevole_id], references: [id])
   quart    Quart    @relation(fields: [quart_id], references: [id])
