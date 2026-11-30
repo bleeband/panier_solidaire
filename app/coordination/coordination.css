@@ -1,0 +1,144 @@
+.coordination-contenu {
+  padding-block: clamp(2rem, 6vw, 4.5rem);
+}
+
+.coordination-demo {
+  margin-bottom: 2rem;
+}
+
+.coordination-entete-semaine {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.coordination-entete-semaine h2,
+.coordination-resume p,
+.coordination-disponibilites {
+  margin: 0;
+}
+
+.coordination-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.coordination-liste {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr));
+  align-items: start;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.coordination-carte {
+  min-width: 0;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid var(--bordure);
+  border-radius: 1.25rem;
+  background: var(--papier);
+}
+
+.coordination-resume {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.coordination-resume h3 {
+  margin: 0.2rem 0;
+  font-size: 1.2rem;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.coordination-jour {
+  color: var(--vert);
+  font-weight: 700;
+}
+
+.coordination-a-combler {
+  background: #fce9d9;
+  color: #794318;
+}
+
+.coordination-inscrits {
+  display: grid;
+  gap: 0.25rem;
+  margin-block: 1rem;
+}
+
+.coordination-editeur {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--bordure);
+}
+
+.coordination-editeur select {
+  min-width: 0;
+  min-height: 48px;
+  padding: 0.6rem;
+  border: 1px solid var(--bordure);
+  border-radius: 0.65rem;
+  background: white;
+  color: var(--encre);
+}
+
+.coordination-benevoles {
+  display: grid;
+  min-width: 0;
+  gap: 0.75rem;
+}
+
+.coordination-benevoles legend {
+  margin-bottom: 0.5rem;
+  font-weight: 800;
+}
+
+.coordination-inscription {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.coordination-disponibilites dt {
+  font-weight: 700;
+}
+
+.coordination-disponibilites dd {
+  margin: 0 0 0.5rem;
+}
+
+@media print {
+  .coordination-hors-impression {
+    display: none !important;
+  }
+
+  .coordination {
+    background: white;
+    color: black;
+  }
+
+  .coordination-contenu {
+    width: 100%;
+    padding: 0;
+  }
+
+  .coordination-contenu h1 {
+    font-size: 24pt;
+  }
+
+  .coordination-liste {
+    display: block;
+  }
+
+  .coordination-carte {
+    margin-bottom: 0.5rem;
+    padding: 0.6rem;
+    break-inside: avoid;
+  }
+}

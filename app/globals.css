@@ -85,10 +85,14 @@ label.quart {
   text-decoration: none;
 }
 
-.marque-logo {
-  width: 40px;
-  height: 40px;
-  object-fit: contain;
+.marque span {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 10px 10px 18px;
+  background: var(--vert);
+  color: white;
 }
 
 .contenu {
@@ -296,6 +300,12 @@ form {
   gap: 1.15rem;
 }
 
+.champs-inscription {
+  display: grid;
+  min-width: 0;
+  gap: 1.15rem;
+}
+
 form label {
   gap: 0.5rem;
   font-size: 0.9rem;
@@ -491,6 +501,23 @@ button:disabled {
   margin-top: -16px;
 }
 
+.etat-rapport {
+  display: flex;
+  grid-column: 2;
+  gap: 14px;
+  align-items: center;
+  color: #8f2f24;
+}
+
+.etat-rapport p {
+  margin: 0;
+  font-weight: 750;
+}
+
+.etat-rapport button {
+  min-height: 42px;
+}
+
 .comparaison h2 {
   margin-bottom: 2rem;
 }
@@ -557,8 +584,14 @@ button:disabled {
   }
 
   .bouton-pdf,
-  .panneau-rapport > .message {
+  .panneau-rapport > .message,
+  .etat-rapport {
     grid-column: 1;
+  }
+
+  .etat-rapport {
+    align-items: stretch;
+    flex-direction: column;
   }
 
   .quarts,
@@ -620,264 +653,5 @@ button:disabled {
   *::after {
     scroll-behavior: auto !important;
     transition: none !important;
-  }
-}
-
-/* Page d'attente */
-.attente {
-  --attente-fond: #1f5d47;
-  --attente-encre: #f8f4ea;
-  --attente-vert: #72d3a7;
-  --attente-lime: #d9ef8b;
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  min-height: 100svh;
-  overflow: hidden;
-  grid-template-rows: auto 1fr auto;
-  background:
-    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    var(--attente-fond);
-  background-size: 56px 56px;
-  color: var(--attente-encre);
-}
-
-.attente::before {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: linear-gradient(115deg, rgba(7, 29, 24, 0.04), rgba(7, 29, 24, 0.38) 72%);
-  content: "";
-}
-
-.attente-lueur {
-  position: absolute;
-  z-index: -2;
-  width: 34rem;
-  height: 34rem;
-  border-radius: 50%;
-  filter: blur(110px);
-  opacity: 0.2;
-}
-
-.attente-lueur-gauche {
-  top: -20rem;
-  left: -14rem;
-  background: var(--attente-lime);
-}
-
-.attente-lueur-droite {
-  right: -16rem;
-  bottom: -20rem;
-  background: #65e6ff;
-}
-
-.attente-entete,
-.attente-pied {
-  display: flex;
-  width: min(1240px, calc(100% - 8vw));
-  margin-inline: auto;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.attente-entete {
-  padding-block: 2rem;
-}
-
-.attente-marque {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.85rem;
-  color: var(--attente-encre);
-  font-size: 1rem;
-  font-weight: 760;
-  letter-spacing: -0.015em;
-  text-decoration: none;
-}
-
-.attente-marque-logo {
-  box-sizing: border-box;
-  width: 2.75rem;
-  height: 2.75rem;
-  padding: 0.18rem;
-  border-radius: 50%;
-  background: var(--attente-encre);
-  box-shadow: 0 0.35rem 1rem rgba(7, 29, 24, 0.18);
-  object-fit: contain;
-}
-
-.attente-statut {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.55rem 0.85rem;
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.045);
-  color: rgba(248, 244, 234, 0.76);
-  font-size: 0.82rem;
-  font-weight: 650;
-}
-
-.attente-statut > span {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: var(--attente-vert);
-  box-shadow: 0 0 0 0.3rem rgba(114, 211, 167, 0.12);
-}
-
-.attente-contenu {
-  display: grid;
-  width: min(1240px, calc(100% - 8vw));
-  margin: auto;
-  grid-template-columns: minmax(0, 1.2fr) minmax(18rem, 0.8fr);
-  gap: clamp(3rem, 8vw, 8rem);
-  align-items: center;
-  padding-block: 4rem;
-}
-
-.attente-texte {
-  max-width: 48rem;
-}
-
-.attente-surtitre {
-  margin-bottom: 1.25rem;
-  color: var(--attente-vert);
-  font-size: 0.78rem;
-  font-weight: 800;
-  letter-spacing: 0.17em;
-  text-transform: uppercase;
-}
-
-.attente h1 {
-  max-width: 47rem;
-  margin-bottom: 1.75rem;
-  color: var(--attente-encre);
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(3.6rem, 7.6vw, 7.4rem);
-  font-weight: 400;
-  letter-spacing: -0.055em;
-  line-height: 0.92;
-  text-wrap: balance;
-}
-
-.attente-description {
-  max-width: 37rem;
-  margin-bottom: 2.25rem;
-  color: rgba(248, 244, 234, 0.68);
-  font-size: clamp(1rem, 1.5vw, 1.18rem);
-  line-height: 1.7;
-}
-
-.attente-separateur {
-  width: 3.5rem;
-  height: 2px;
-  margin-bottom: 1.15rem;
-  background: var(--attente-lime);
-}
-
-.attente-note {
-  margin: 0;
-  color: rgba(248, 244, 234, 0.88);
-  font-weight: 700;
-}
-
-.attente-partenaire {
-  position: relative;
-  padding: clamp(1.25rem, 3vw, 2rem);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 1.75rem;
-  background: rgba(255, 255, 255, 0.045);
-  box-shadow: 0 2rem 5rem rgba(0, 0, 0, 0.22);
-  transform: rotate(1.5deg);
-}
-
-.attente-partenaire::after {
-  position: absolute;
-  right: 1.25rem;
-  bottom: 1.25rem;
-  width: 0.75rem;
-  height: 0.75rem;
-  border-radius: 50%;
-  background: var(--attente-lime);
-  box-shadow: 0 0 1.5rem rgba(217, 239, 139, 0.65);
-  content: "";
-}
-
-.attente-partenaire > p {
-  margin-bottom: 1rem;
-  color: rgba(248, 244, 234, 0.57);
-  font-size: 0.76rem;
-  font-weight: 750;
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
-}
-
-.attente-logo {
-  overflow: hidden;
-  aspect-ratio: 1;
-  border-radius: 1.2rem;
-  background: #050a20;
-}
-
-.attente-logo img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.attente-pied {
-  padding-block: 1.5rem 2rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  color: rgba(248, 244, 234, 0.44);
-  font-size: 0.78rem;
-}
-
-@media (max-width: 800px) {
-  .attente-contenu {
-    grid-template-columns: 1fr;
-    gap: 3.5rem;
-    padding-block: 3rem 4rem;
-  }
-
-  .attente h1 {
-    font-size: clamp(3.2rem, 15vw, 5.5rem);
-  }
-
-  .attente-partenaire {
-    width: min(100%, 25rem);
-    transform: none;
-  }
-}
-
-@media (max-width: 520px) {
-  .attente-entete,
-  .attente-contenu,
-  .attente-pied {
-    width: min(100% - 2rem, 32rem);
-  }
-
-  .attente-entete {
-    padding-block: 1.25rem;
-  }
-
-  .attente-marque > span:last-child {
-    display: none;
-  }
-
-  .attente-statut {
-    font-size: 0.75rem;
-  }
-
-  .attente-contenu {
-    padding-block: 3.5rem;
-  }
-
-  .attente h1 {
-    font-size: clamp(3.1rem, 16vw, 4.5rem);
   }
 }

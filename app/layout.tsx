@@ -13,9 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Le Panier solidaire | Bientôt disponible",
-  description:
-    "La nouvelle plateforme du Panier solidaire est présentement en préparation.",
+  title: "Panier Solidaire | Espace bénévole",
+  description: "Inscription aux quarts de bénévolat du Panier solidaire.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

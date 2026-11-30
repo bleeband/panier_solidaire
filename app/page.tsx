@@ -1,59 +1,402 @@
-import Image from "next/image";
+"use client";
+
+import Link from "next/link";
+import { type FormEvent, useEffect, useState } from "react";
+
+type Quart = {
+  id: string;
+  date: string;
+  heureDebut: string;
+  heureFin: string;
+  tache: string;
+  placesRestantes: number;
+};
+
+type Coordonnees = {
+  prenom: string;
+  nom: string;
+  telephone: string;
+  courriel: string;
+  disponibilites: string;
+  taches: string;
+};
+
+const CLE_BROUILLON = "panier-solidaire.inscription-benevole.v1";
+const COORDONNEES_VIDES: Coordonnees = {
+  prenom: "",
+  nom: "",
+  telephone: "",
+  courriel: "",
+  disponibilites: "",
+  taches: "",
+};
+
+const formatDate = (date: string) =>
+  new Intl.DateTimeFormat("fr-CA", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "America/Toronto",
+  }).format(new Date(`${date}T12:00:00Z`));
+
+const texte = (valeur: unknown) => typeof valeur === "string" ? valeur.trim() : "";
 
 export default function Home() {
-  return (
-    <main className="attente">
-      <div className="attente-lueur attente-lueur-gauche" aria-hidden="true" />
-      <div className="attente-lueur attente-lueur-droite" aria-hidden="true" />
+  const [coordonnees, setCoordonnees] = useState(COORDONNEES_VIDES);
+  const [ancienBrouillon, setAncienBrouillon] = useState(false);
+  const [quarts, setQuarts] = useState<Quart[] | null>(null);
+  const [erreurQuarts, setErreurQuarts] = useState(false);
+  const [actualisation, setActualisation] = useState(0);
+  const [quartId, setQuartId] = useState("");
+  const [envoi, setEnvoi] = useState(false);
+  const [message, setMessage] = useState("");
+  const [confirmation, setConfirmation] = useState<{ prenom: string; quart: Quart } | null>(null);
 
-      <header className="attente-entete">
-        <a className="attente-marque" href="#contenu" aria-label="Le Panier solidaire — accueil">
-          <Image
-            className="attente-marque-logo"
-            src="/panier-solidaire-logo.png"
-            alt=""
-            width={512}
-            height={512}
-            priority
-          />
-          <span>Le Panier solidaire</span>
+  useEffect(() => {
+    const hydratation = window.setTimeout(() => {
+      try {
+        const brut = window.localStorage.getItem(CLE_BROUILLON);
+        if (!brut) return;
+
+        const profil = JSON.parse(brut)?.profil;
+        const [prenom, ...nom] = texte(profil?.nomComplet).split(/\s+/);
+        if (!prenom) return;
+
+        setCoordonnees({
+          prenom,
+          nom: nom.join(" "),
+          telephone: texte(profil.telephone),
+          courriel: texte(profil.courriel),
+          disponibilites: texte(profil.disponibilites),
+          taches: texte(profil.taches),
+        });
+        setAncienBrouillon(true);
+      } catch {
+        // Un ancien brouillon illisible n'empêche pas une nouvelle inscription.
+      }
+    }, 0);
+
+    return () => window.clearTimeout(hydratation);
+  }, []);
+
+  useEffect(() => {
+    const controle = new AbortController();
+
+    async function chargerQuarts() {
+      try {
+        const reponse = await fetch("/api/quarts", {
+          cache: "no-store",
+          signal: controle.signal,
+        });
+        if (!reponse.ok) throw new Error();
+
+        const liste: Quart[] = await reponse.json();
+        if (!Array.isArray(liste)) throw new Error();
+        if (!controle.signal.aborted) setQuarts(liste);
+      } catch {
+        if (!controle.signal.aborted) setErreurQuarts(true);
+      }
+    }
+
+    void chargerQuarts();
+    return () => controle.abort();
+  }, [actualisation]);
+
+  const rechargerQuarts = () => {
+    setQuartId("");
+    setQuarts(null);
+    setErreurQuarts(false);
+    setActualisation((valeur) => valeur + 1);
+  };
+
+  const modifier = (champ: keyof Coordonnees, valeur: string) => {
+    setCoordonnees((actuelles) => ({ ...actuelles, [champ]: valeur }));
+  };
+
+  const effacerBrouillon = () => {
+    try {
+      window.localStorage.removeItem(CLE_BROUILLON);
+      setAncienBrouillon(false);
+      setCoordonnees(COORDONNEES_VIDES);
+      setMessage("");
+    } catch {
+      setMessage("Impossible d’effacer le brouillon dans ce navigateur.");
+    }
+  };
+
+  const sauvegarder = async (evenement: FormEvent<HTMLFormElement>) => {
+    evenement.preventDefault();
+    if (envoi || confirmation) return;
+    setMessage("");
+
+    const champs = {
+      prenom: coordonnees.prenom.trim(),
+      nom: coordonnees.nom.trim(),
+      telephone: coordonnees.telephone.trim(),
+      courriel: coordonnees.courriel.trim(),
+      disponibilites: coordonnees.disponibilites.trim(),
+      taches: coordonnees.taches.trim(),
+    };
+
+    if (!champs.prenom || !champs.nom || !champs.disponibilites || !champs.taches) {
+      setMessage("Remplis ton prénom, ton nom, tes disponibilités et tes tâches.");
+      return;
+    }
+
+    if (!champs.telephone && !champs.courriel) {
+      setMessage("Ajoute un numéro de téléphone ou une adresse courriel.");
+      return;
+    }
+
+    const quart = quarts?.find((option) => option.id === quartId);
+    if (!quart || quart.placesRestantes <= 0) {
+      setMessage("Choisis un quart qui a encore une place disponible.");
+      return;
+    }
+
+    setEnvoi(true);
+
+    try {
+      const reponse = await fetch("/api/inscriptions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...champs, quartId: quart.id }),
+      });
+      const resultat = await reponse.json().catch(() => null);
+
+      if (reponse.status === 201 && typeof resultat?.inscriptionId === "string") {
+        try {
+          window.localStorage.removeItem(CLE_BROUILLON);
+        } catch {
+          // L'inscription est confirmée même si le stockage local est indisponible.
+        }
+        setAncienBrouillon(false);
+        setConfirmation({ prenom: champs.prenom, quart });
+        setCoordonnees(COORDONNEES_VIDES);
+        rechargerQuarts();
+        return;
+      }
+
+      if (reponse.status === 409) {
+        setMessage("Ce quart est complet. Choisis un autre quart.");
+        rechargerQuarts();
+        return;
+      }
+
+      if (reponse.status === 404 && typeof resultat?.erreur === "string") {
+        setMessage("Ce quart n’est plus disponible.");
+        rechargerQuarts();
+        return;
+      }
+
+      setMessage("Impossible de confirmer ton inscription pour le moment.");
+    } catch {
+      setMessage("La connexion a été interrompue. Vérifie ton inscription auprès de l’équipe avant de réessayer.");
+    } finally {
+      setEnvoi(false);
+    }
+  };
+
+  return (
+    <main>
+      <header className="entete">
+        <a className="marque" href="#contenu" aria-label="Panier Solidaire — accueil">
+          <span aria-hidden="true">P</span>
+          Panier Solidaire
         </a>
-        <span className="attente-statut">
-          <span aria-hidden="true" />
-          En préparation
-        </span>
+        <nav className="nav-principale" aria-label="Navigation principale">
+          <strong>Espace bénévole</strong>
+          <Link href="/connexion">Espace administratif</Link>
+        </nav>
       </header>
 
-      <section id="contenu" className="attente-contenu" aria-labelledby="titre-attente">
-        <div className="attente-texte">
-          <p className="attente-surtitre">Une initiative locale et solidaire</p>
-          <h1 id="titre-attente">Quelque chose de bon se prépare.</h1>
-          <p className="attente-description">
-            Notre nouvelle plateforme arrive bientôt pour faciliter l’engagement
-            bénévole et soutenir la communauté.
+      <div id="contenu" className="contenu">
+        <section className="intro">
+          <p className="surtitre">Le Panier solidaire</p>
+          <h1>Choisis ton prochain quart de bénévolat.</h1>
+          <p>
+            Consulte les quarts, partage tes disponibilités et réserve la plage
+            qui te convient.
           </p>
-          <div className="attente-separateur" aria-hidden="true" />
-          <p className="attente-note">Revenez nous voir bientôt.</p>
+        </section>
+
+        {confirmation ? (
+          <section className="horaire" aria-labelledby="mon-horaire">
+            <h2 id="mon-horaire">Merci, {confirmation.prenom}!</h2>
+            <article className="confirmation" role="status">
+              <div className="date-badge">
+                <strong>{Number(confirmation.quart.date.slice(8, 10))}</strong>
+                <span>
+                  {new Intl.DateTimeFormat("fr-CA", {
+                    month: "short",
+                    timeZone: "America/Toronto",
+                  }).format(new Date(`${confirmation.quart.date}T12:00:00Z`))}
+                </span>
+              </div>
+              <div>
+                <h3>{confirmation.quart.tache}</h3>
+                <p>
+                  {formatDate(confirmation.quart.date)} · {confirmation.quart.heureDebut} à{" "}
+                  {confirmation.quart.heureFin}
+                </p>
+              </div>
+              <span className="statut">Confirmé</span>
+            </article>
+            <p className="note-confidentialite">
+              Ton inscription a été enregistrée. Communique avec l’équipe pour la modifier.
+            </p>
+          </section>
+        ) : null}
+
+        <div className="grille">
+          <section className="quarts" aria-labelledby="quarts-disponibles">
+            <p className="surtitre">Horaire</p>
+            <h2 id="quarts-disponibles">Quarts disponibles</h2>
+            {quarts === null && !erreurQuarts ? <p role="status">Chargement des quarts…</p> : null}
+            {erreurQuarts ? (
+              <>
+                <p role="alert">Impossible de charger les quarts.</p>
+                <button className="secondaire" type="button" onClick={rechargerQuarts}>
+                  Réessayer
+                </button>
+              </>
+            ) : null}
+            {quarts?.length === 0 ? <p>Aucun quart à afficher pour le moment.</p> : null}
+            <div className="liste-quarts">
+              {quarts?.map((quart) => {
+                const places = quart.placesRestantes;
+
+                return (
+                  <label
+                    className={`quart ${quartId === quart.id ? "quart-selectionne" : ""}`}
+                    key={quart.id}
+                  >
+                    <input
+                      type="radio"
+                      name="quart"
+                      value={quart.id}
+                      checked={quartId === quart.id}
+                      disabled={places <= 0 || envoi || Boolean(confirmation)}
+                      onChange={() => setQuartId(quart.id)}
+                    />
+                    <span className="quart-date">{formatDate(quart.date)}</span>
+                    <strong>{quart.tache}</strong>
+                    <span>
+                      {quart.heureDebut} à {quart.heureFin}
+                    </span>
+                    <span className="places">
+                      {places <= 0 ? "Complet" : `${places} place${places > 1 ? "s" : ""}`}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </section>
+
+          {!confirmation ? (
+            <section className="formulaire" aria-labelledby="formulaire-inscription">
+              <p className="surtitre">Tes coordonnées</p>
+              <h2 id="formulaire-inscription">M’inscrire à un quart</h2>
+              {ancienBrouillon ? (
+                <p>Les coordonnées de ton ancien brouillon ont été préremplies. Vérifie-les avant de t’inscrire.</p>
+              ) : null}
+              <form onSubmit={sauvegarder} aria-busy={envoi}>
+                <fieldset className="champs-inscription" disabled={envoi}>
+                  <div className="deux-colonnes">
+                    <label>
+                      Prénom
+                      <input
+                        required
+                        maxLength={100}
+                        autoComplete="given-name"
+                        value={coordonnees.prenom}
+                        onChange={(event) => modifier("prenom", event.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Nom
+                      <input
+                        required
+                        maxLength={100}
+                        autoComplete="family-name"
+                        value={coordonnees.nom}
+                        onChange={(event) => modifier("nom", event.target.value)}
+                      />
+                    </label>
+                  </div>
+
+                  <div className="deux-colonnes">
+                    <label>
+                      Téléphone
+                      <input
+                        type="tel"
+                        maxLength={20}
+                        autoComplete="tel"
+                        value={coordonnees.telephone}
+                        onChange={(event) => modifier("telephone", event.target.value)}
+                        placeholder="514 555-0123"
+                      />
+                    </label>
+                    <label>
+                      Courriel
+                      <input
+                        type="email"
+                        maxLength={255}
+                        autoComplete="email"
+                        value={coordonnees.courriel}
+                        onChange={(event) => modifier("courriel", event.target.value)}
+                        placeholder="nom@exemple.ca"
+                      />
+                    </label>
+                  </div>
+                  <p className="aide">Un téléphone ou un courriel est requis.</p>
+
+                  <label>
+                    Mes disponibilités
+                    <textarea
+                      required
+                      rows={3}
+                      value={coordonnees.disponibilites}
+                      onChange={(event) => modifier("disponibilites", event.target.value)}
+                      placeholder="Ex. : les lundis et mardis avant 16 h"
+                    />
+                  </label>
+
+                  <label>
+                    Tâches que je peux effectuer
+                    <textarea
+                      required
+                      rows={3}
+                      value={coordonnees.taches}
+                      onChange={(event) => modifier("taches", event.target.value)}
+                      placeholder="Ex. : tri des aliments, accueil, distribution"
+                    />
+                  </label>
+                </fieldset>
+
+                <div className="avis">
+                  <strong>Protection de tes renseignements</strong>
+                  <p>
+                    Tes renseignements sont enregistrés pour permettre à l’équipe
+                    de gérer ton inscription au quart.
+                  </p>
+                </div>
+
+                {message ? <p className="message" role="alert">{message}</p> : null}
+
+                <button className="primaire" type="submit" disabled={!quartId || envoi}>
+                  {envoi ? "Inscription en cours…" : "Confirmer mon inscription"}
+                </button>
+                {ancienBrouillon ? (
+                  <button className="secondaire" type="button" onClick={effacerBrouillon} disabled={envoi}>
+                    Effacer mon brouillon local
+                  </button>
+                ) : null}
+              </form>
+            </section>
+          ) : null}
         </div>
-
-        <aside className="attente-partenaire" aria-label="Partenaire technologique">
-          <p>Conçu et développé avec soin par</p>
-          <div className="attente-logo">
-            <Image
-              src="/pentabyte-logo.jpg"
-              alt="Pentabyte"
-              width={2048}
-              height={2048}
-              priority
-            />
-          </div>
-        </aside>
-      </section>
-
-      <footer className="attente-pied">
-        <span>Le Panier solidaire</span>
-        <span>Montréal, Québec</span>
-      </footer>
+      </div>
     </main>
   );
 }

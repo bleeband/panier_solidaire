@@ -34,3 +34,11 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Connexion administrative
+
+Configurer SECRETAIRE_IDENTIFIANT, SECRETAIRE_MOT_DE_PASSE, DIRECTION_IDENTIFIANT, DIRECTION_MOT_DE_PASSE et SESSION_SECRET dans le fichier .env local ou chez l'hébergeur. Choisir des identifiants et mots de passe distincts, forts, et un secret aléatoire d'au moins 32 caractères. Ne jamais les commiter.
+
+La connexion se fait sur /connexion et dure 8 heures. Le rôle secrétaire donne accès à /coordination et à ses API. Le rôle direction donne accès à /rapports et à son API, qui ne renvoie que des données agrégées. Les autres rôles sont refusés (403), ainsi que les personnes non connectées (401 pour les API). Seule la direction peut télécharger le rapport depuis son espace.
+
+Pour une démo publique, prévoir HTTPS et une limitation des tentatives de connexion.
