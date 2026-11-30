@@ -34,7 +34,7 @@ type Presence = { id: string; benevole_id: string; presence: boolean | null };
 type Quart = QuartBase & { presences: Presence[] };
 type Brouillon = Omit<Quart, "capacite"> & { capacite: string };
 
-type Benevole = { id: string; nom: string; disponibilites: string; taches: string };
+type Benevole = { id: string; nom: string };
 
 export default function Horaire() {
   const router = useRouter();
@@ -459,14 +459,6 @@ export default function Horaire() {
                             ))}
                           </select>
                         </label>
-                        {benevole ? (
-                          <dl className="coordination-disponibilites">
-                            <dt>Disponibilités</dt>
-                            <dd>{benevole.disponibilites}</dd>
-                            <dt>Tâches possibles</dt>
-                            <dd>{benevole.taches}</dd>
-                          </dl>
-                        ) : null}
                         <button className="secondaire" type="button" onClick={() => ajouterBenevole(edition)} disabled={!benevole}>
                           Ajouter au quart
                         </button>

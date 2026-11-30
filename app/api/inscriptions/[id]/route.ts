@@ -29,8 +29,6 @@ export async function GET(request: Request, contexte: { params: Promise<{ id: st
     nom: inscription.benevole.nom,
     telephone: inscription.benevole.telephone,
     courriel: inscription.benevole.courriel ?? "",
-    disponibilites: inscription.benevole.disponibilites ?? "",
-    taches: inscription.benevole.taches_preferees ?? "",
   }, { headers: { "Cache-Control": "no-store" } });
 }
 
@@ -79,8 +77,7 @@ export async function PATCH(request: Request, contexte: { params: Promise<{ id: 
 
       await tx.benevole.update({
         where: { id: inscription.benevole_id },
-        data: { prenom, nom, telephone, courriel, disponibilites: texte(data.disponibilites) || null,
-          taches_preferees: texte(data.taches) || null },
+        data: { prenom, nom, telephone, courriel },
       });
       await tx.inscription.update({ where: { id }, data: { quart_id: quartId } });
       return Response.json({ inscriptionId: id });

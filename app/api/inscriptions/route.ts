@@ -28,8 +28,6 @@ export async function POST(request: Request) {
         nom,
         telephone,
         courriel,
-        disponibilites: texte(data.disponibilites) || null,
-        taches_preferees: texte(data.taches) || null,
     };
     const gestion = creerJetonGestion();
 

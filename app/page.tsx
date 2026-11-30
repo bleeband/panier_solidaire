@@ -17,8 +17,6 @@ type Coordonnees = {
   nom: string;
   telephone: string;
   courriel: string;
-  disponibilites: string;
-  taches: string;
 };
 
 type GestionInscription = { inscriptionId: string; gestionToken: string };
@@ -30,8 +28,6 @@ const COORDONNEES_VIDES: Coordonnees = {
   nom: "",
   telephone: "",
   courriel: "",
-  disponibilites: "",
-  taches: "",
 };
 
 const formatDate = (date: string) =>
@@ -96,7 +92,6 @@ export default function Home() {
       setCoordonnees({
         prenom: texte(inscription.prenom), nom: texte(inscription.nom),
         telephone: texte(inscription.telephone), courriel: texte(inscription.courriel),
-        disponibilites: texte(inscription.disponibilites), taches: texte(inscription.taches),
       });
       const quartExistant = texte(inscription.quartId);
       setQuartId(quartExistant);
@@ -135,8 +130,6 @@ export default function Home() {
           nom: nom.join(" "),
           telephone: texte(profil.telephone),
           courriel: texte(profil.courriel),
-          disponibilites: texte(profil.disponibilites),
-          taches: texte(profil.taches),
         });
         setAncienBrouillon(true);
       } catch {
@@ -222,12 +215,10 @@ export default function Home() {
       nom: coordonnees.nom.trim(),
       telephone: coordonnees.telephone.trim(),
       courriel: coordonnees.courriel.trim(),
-      disponibilites: coordonnees.disponibilites.trim(),
-      taches: coordonnees.taches.trim(),
     };
 
-    if (!champs.prenom || !champs.nom || !champs.disponibilites || !champs.taches) {
-      setMessage("Remplis ton prénom, ton nom, tes disponibilités et tes tâches.");
+    if (!champs.prenom || !champs.nom) {
+      setMessage("Remplis ton prénom et ton nom.");
       return;
     }
 
@@ -326,8 +317,7 @@ export default function Home() {
           <p className="surtitre">Le Panier solidaire</p>
           <h1>Choisis ton prochain quart de bénévolat.</h1>
           <p>
-            Consulte les quarts, partage tes disponibilités et réserve la plage
-            qui te convient.
+            Consulte les quarts et réserve la plage qui te convient.
           </p>
         </section>
 
@@ -493,28 +483,6 @@ export default function Home() {
                     </label>
                   </div>
                   <p className="aide">Un téléphone ou un courriel est requis.</p>
-
-                  <label>
-                    Mes disponibilités
-                    <textarea
-                      required
-                      rows={3}
-                      value={coordonnees.disponibilites}
-                      onChange={(event) => modifier("disponibilites", event.target.value)}
-                      placeholder="Ex. : les lundis et mardis avant 16 h"
-                    />
-                  </label>
-
-                  <label>
-                    Tâches que je peux effectuer
-                    <textarea
-                      required
-                      rows={3}
-                      value={coordonnees.taches}
-                      onChange={(event) => modifier("taches", event.target.value)}
-                      placeholder="Ex. : tri des aliments, accueil, distribution"
-                    />
-                  </label>
                 </fieldset>
 
                 <div className="avis">

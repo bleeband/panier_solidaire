@@ -18,7 +18,7 @@ export async function GET() {
       }),
       prisma.benevole.findMany({
         orderBy: [{ nom: "asc" }, { prenom: "asc" }],
-        select: { id: true, nom: true, prenom: true, disponibilites: true, taches_preferees: true },
+        select: { id: true, nom: true, prenom: true },
       }),
     ]);
 
@@ -36,8 +36,6 @@ export async function GET() {
       benevoles: benevoles.map((benevole) => ({
         id: benevole.id,
         nom: `${benevole.prenom} ${benevole.nom}`,
-        disponibilites: benevole.disponibilites ?? "Non précisées",
-        taches: benevole.taches_preferees ?? "Non précisées",
       })),
     });
   } catch (error) {

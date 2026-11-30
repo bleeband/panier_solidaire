@@ -13,8 +13,7 @@
 }
 
 .coordination-entete-semaine h2,
-.coordination-resume p,
-.coordination-disponibilites {
+.coordination-resume p {
   margin: 0;
 }
 
@@ -103,14 +102,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-}
-
-.coordination-disponibilites dt {
-  font-weight: 700;
-}
-
-.coordination-disponibilites dd {
-  margin: 0 0 0.5rem;
 }
 
 @media print {
