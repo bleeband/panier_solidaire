@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { debutJourMontreal } from "@/lib/heure-montreal";
 import { connection } from "next/server";
 
 export async function GET() {
@@ -6,6 +7,7 @@ export async function GET() {
 
   try {
     const quarts = await prisma.quart.findMany({
+      where: { date: { gte: debutJourMontreal() } },
       orderBy: {
         date: "asc",
       },

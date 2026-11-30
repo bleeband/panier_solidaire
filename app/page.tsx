@@ -282,6 +282,12 @@ export default function Home() {
         return;
       }
 
+      if (reponse.status === 409 && resultat?.code === "QUART_PASSE") {
+        setMessage("Ce quart est passé. Choisis un autre quart.");
+        rechargerQuarts();
+        return;
+      }
+
       if (reponse.status === 409) {
         setMessage("Ce quart est complet. Choisis un autre quart.");
         rechargerQuarts();

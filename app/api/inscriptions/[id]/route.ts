@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { quartPasse } from "@/lib/heure-montreal";
 import { Prisma } from "../../../generated/prisma/client";
 import { jetonValide, lireJetonGestion } from "@/lib/gestion-inscription";
 
@@ -68,6 +69,9 @@ export async function PATCH(request: Request, contexte: { params: Promise<{ id: 
           include: { _count: { select: { inscriptions: true } } },
         });
         if (!quart) return Response.json({ erreur: "Ce quart n’existe pas." }, { status: 404 });
+        if (quartPasse(quart.date)) {
+          return Response.json({ erreur: "Ce quart est passé.", code: "QUART_PASSE" }, { status: 409 });
+        }
         if (quart._count.inscriptions >= quart.nombre_benevoles_requis) {
           return Response.json({ erreur: "Ce quart est complet." }, { status: 409 });
         }
