@@ -49,17 +49,27 @@ export async function GET(request: Request) {
           ],
         },
       },
-      select: { quart: { select: { heure_debut: true, heure_fin: true } } },
+      select: { quart: { select: { date: true, heure_debut: true, heure_fin: true } } },
     });
 
     let totalMinutes = 0;
+    const minutesParMois: Record<string, number> = {};
+
     for (const { quart } of inscriptions) {
       const minutesDebut = quart.heure_debut.getUTCHours() * 60 + quart.heure_debut.getUTCMinutes();
       const minutesFin = quart.heure_fin.getUTCHours() * 60 + quart.heure_fin.getUTCMinutes();
-      totalMinutes += Math.max(0, minutesFin - minutesDebut);
+      const duree = Math.max(0, minutesFin - minutesDebut);
+      totalMinutes += duree;
+
+      const cleMois = `${quart.date.getUTCFullYear()}-${String(quart.date.getUTCMonth() + 1).padStart(2, "0")}`;
+      minutesParMois[cleMois] = (minutesParMois[cleMois] ?? 0) + duree;
     }
 
-    return reponseSansCache({ debut, fin, totalHeures: Number((totalMinutes / 60).toFixed(2)) });
+    const detailsMois = Object.entries(minutesParMois)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([mois, minutes]) => ({ mois, heures: Number((minutes / 60).toFixed(2)) }));
+
+    return reponseSansCache({ debut, fin, totalHeures: Number((totalMinutes / 60).toFixed(2)), detailsMois });
   } catch (erreur) {
     console.error("Impossible de calculer le rapport de la période.", erreur);
     return reponseSansCache({ erreur: "Impossible de charger le rapport." }, 500);
