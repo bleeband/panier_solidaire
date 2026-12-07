@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { connecter } from "./actions";
@@ -12,7 +13,14 @@ export default function ConnexionPage({ searchParams }: PageProps<"/connexion">)
     <main>
       <header className="entete">
         <Link className="marque" href="/">
-          <span aria-hidden="true">P</span>
+          <Image
+            className="marque-logo"
+            src="/panier-solidaire-logo.png"
+            alt=""
+            width={40}
+            height={40}
+            priority
+          />
           Panier Solidaire
         </Link>
       </header>

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { deconnecter } from "../connexion/actions";
@@ -284,7 +285,14 @@ export default function Horaire() {
     <main className="coordination">
       <header className={`entete coordination-hors-impression`}>
         <Link className="marque" href="/">
-          <span aria-hidden="true">P</span>
+          <Image
+            className="marque-logo"
+            src="/panier-solidaire-logo.png"
+            alt=""
+            width={40}
+            height={40}
+            priority
+          />
           Panier Solidaire
         </Link>
         <form action={deconnecter}>

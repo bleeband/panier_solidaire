@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { deconnecter } from "../connexion/actions";
 import { useState } from "react";
@@ -142,7 +143,14 @@ export default function RapportsPage() {
     <main>
       <header className="entete">
         <Link className="marque" href="/" aria-label="Panier Solidaire — accueil">
-          <span aria-hidden="true">P</span>
+          <Image
+            className="marque-logo"
+            src="/panier-solidaire-logo.png"
+            alt=""
+            width={40}
+            height={40}
+            priority
+          />
           Panier Solidaire
         </Link>
         <nav className="nav-principale" aria-label="Navigation principale">
