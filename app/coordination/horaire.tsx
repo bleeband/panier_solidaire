@@ -336,36 +336,6 @@ export default function Horaire() {
           <p className={`message coordination-hors-impression`} role="status">{confirmation}</p>
           {erreurPresence ? <p className="message coordination-hors-impression" role="alert">{erreurPresence}</p> : null}
           {erreurSuppression ? <p className="message coordination-hors-impression" role="alert">{erreurSuppression}</p> : null}
-          {brouillon?.id === "" ? (
-            <form className="coordination-carte coordination-editeur coordination-hors-impression" onSubmit={(event) => enregistrer(event, brouillon)}>
-              <fieldset disabled={enregistrement} style={{ display: "grid", gap: "1rem", border: 0, padding: 0, minWidth: 0 }}>
-                <h3>Nouveau quart</h3>
-                <label>Tâche du quart
-                  <input required maxLength={100} value={brouillon.tache} onChange={(event) => setBrouillon({ ...brouillon, tache: event.target.value })} />
-                </label>
-                <div className="deux-colonnes">
-                  <label>Date
-                    <input required type="date" value={brouillon.date} onChange={(event) => setBrouillon({ ...brouillon, date: event.target.value })} />
-                  </label>
-                  <label>Nombre de places
-                    <input required type="number" min={1} step={1} value={brouillon.capacite} onChange={(event) => setBrouillon({ ...brouillon, capacite: event.target.value })} />
-                  </label>
-                  <label>Début
-                    <input required type="time" value={brouillon.debut} onChange={(event) => setBrouillon({ ...brouillon, debut: event.target.value })} />
-                  </label>
-                  <label>Fin
-                    <input required type="time" value={brouillon.fin} onChange={(event) => setBrouillon({ ...brouillon, fin: event.target.value })} />
-                  </label>
-                </div>
-                {erreur ? <p className="message" role="alert">{erreur}</p> : null}
-                <div className="coordination-actions">
-                  <button className="primaire" type="submit">Créer le quart</button>
-                  <button className="secondaire" type="button" onClick={fermerEditeur}>Annuler</button>
-                </div>
-              </fieldset>
-            </form>
-          ) : null}
-
 
           <div className="coordination-calendrier">
             {joursSemaine.map((jour) => (
@@ -379,7 +349,6 @@ export default function Horaire() {
                     {jour.quarts.length === 0 ? <p>Aucun quart</p> : null}
                     {jour.quarts.map((quart) => {
               const places = Math.max(0, quart.capacite - quart.benevoles.length);
-              const edition = brouillon?.id === quart.id ? brouillon : null;
               const quartTermine = !!maintenant && quart.date + "T" + quart.fin <= maintenant;
               const inscrits = benevoles.filter((personne) => quart.benevoles.includes(personne.id));
 
@@ -424,7 +393,6 @@ export default function Horaire() {
                       <p className="coordination-aucun-inscrit coordination-impression-seulement">Aucun bénévole</p>
                     )}
 
-                  {!edition ? (
                     <div className="coordination-actions-carte coordination-hors-impression">
                       <button className="secondaire" type="button" onClick={() => modifierQuart(quart)} disabled={!!brouillon || enregistrement}>
                         Modifier
@@ -435,80 +403,6 @@ export default function Horaire() {
                         </button>
                       ) : null}
                     </div>
-                  ) : null}
-
-                  {edition ? (
-                    <form className={`coordination-editeur coordination-hors-impression`} onSubmit={(event) => enregistrer(event, edition)}>
-                      <fieldset disabled={enregistrement} style={{ display: "grid", gap: "1rem", border: 0, padding: 0, minWidth: 0 }}>
-                      <label>
-                        Tâche du quart
-                        <input required maxLength={100} value={edition.tache} onChange={(event) => setBrouillon({ ...edition, tache: event.target.value })} />
-                      </label>
-                      <div className="deux-colonnes">
-                        <label>
-                          Date
-                          <input required type="date" value={edition.date} onChange={(event) => setBrouillon({ ...edition, date: event.target.value })} />
-                        </label>
-                        <label>
-                          Nombre de places
-                          <input required type="number" min={1} step={1} value={edition.capacite} onChange={(event) => setBrouillon({ ...edition, capacite: event.target.value })} />
-                        </label>
-                        <label>
-                          Début
-                          <input required type="time" value={edition.debut} onChange={(event) => setBrouillon({ ...edition, debut: event.target.value })} />
-                        </label>
-                        <label>
-                          Fin
-                          <input required type="time" value={edition.fin} onChange={(event) => setBrouillon({ ...edition, fin: event.target.value })} />
-                        </label>
-                      </div>
-
-                      <fieldset className="coordination-benevoles">
-                        <legend>Inscriptions du quart</legend>
-                        {edition.benevoles.map((id) => {
-                          const personne = benevoles.find((item) => item.id === id);
-                          return (
-                            <div className="coordination-inscription" key={id}>
-                              <span>{personne?.nom}</span>
-                              <button
-                                className="secondaire"
-                                type="button"
-                                aria-label={`Retirer ${personne?.nom}`}
-                                onClick={() => {
-                                  setBrouillon({ ...edition, benevoles: edition.benevoles.filter((item) => item !== id) });
-                                  setErreur("");
-                                }}
-                              >
-                                Retirer
-                              </button>
-                            </div>
-                          );
-                        })}
-                        <label>
-                          Bénévole à ajouter
-                          <select value={benevoleId} onChange={(event) => {
-                            setBenevoleId(event.target.value);
-                            setErreur("");
-                          }}>
-                            <option value="">Choisir un bénévole</option>
-                            {benevoles.filter((personne) => !edition.benevoles.includes(personne.id)).map((personne) => (
-                              <option key={personne.id} value={personne.id}>{personne.nom}</option>
-                            ))}
-                          </select>
-                        </label>
-                        <button className="secondaire" type="button" onClick={() => ajouterBenevole(edition)} disabled={!benevole}>
-                          Ajouter au quart
-                        </button>
-                      </fieldset>
-
-                      {erreur ? <p className="message" role="alert">{erreur}</p> : null}
-                      <div className="coordination-actions">
-                        <button className="primaire" type="submit">{enregistrement ? "Enregistrement..." : "Enregistrer"}</button>
-                        <button className="secondaire" type="button" onClick={fermerEditeur}>Annuler</button>
-                      </div>
-                      </fieldset>
-                    </form>
-                  ) : null}
                 </article>
               );
             })}
@@ -517,6 +411,83 @@ export default function Horaire() {
       ))}
     </div>
     </section>
+        ) : null}
+
+        {brouillon ? (
+          <div className="modal-fond coordination-hors-impression" onClick={(event) => { if (event.target === event.currentTarget) fermerEditeur(); }}>
+            <div className="modal-contenu" role="dialog" aria-label={brouillon.id === "" ? "Nouveau quart" : "Modifier le quart"}>
+              <form onSubmit={(event) => enregistrer(event, brouillon)}>
+                <fieldset disabled={enregistrement} style={{ display: "grid", gap: "1rem", border: 0, padding: 0, minWidth: 0 }}>
+                  <h3>{brouillon.id === "" ? "Nouveau quart" : "Modifier le quart"}</h3>
+                  <label>Tâche du quart
+                    <input required maxLength={100} value={brouillon.tache} onChange={(event) => setBrouillon({ ...brouillon, tache: event.target.value })} />
+                  </label>
+                  <div className="deux-colonnes">
+                    <label>Date
+                      <input required type="date" value={brouillon.date} onChange={(event) => setBrouillon({ ...brouillon, date: event.target.value })} />
+                    </label>
+                    <label>Nombre de places
+                      <input required type="number" min={1} step={1} value={brouillon.capacite} onChange={(event) => setBrouillon({ ...brouillon, capacite: event.target.value })} />
+                    </label>
+                    <label>Début
+                      <input required type="time" value={brouillon.debut} onChange={(event) => setBrouillon({ ...brouillon, debut: event.target.value })} />
+                    </label>
+                    <label>Fin
+                      <input required type="time" value={brouillon.fin} onChange={(event) => setBrouillon({ ...brouillon, fin: event.target.value })} />
+                    </label>
+                  </div>
+
+                  {brouillon.id !== "" ? (
+                    <fieldset className="coordination-benevoles">
+                      <legend>Inscriptions du quart</legend>
+                      {brouillon.benevoles.map((id) => {
+                        const personne = benevoles.find((item) => item.id === id);
+                        return (
+                          <div className="coordination-inscription" key={id}>
+                            <span>{personne?.nom}</span>
+                            <button
+                              className="secondaire"
+                              type="button"
+                              aria-label={`Retirer ${personne?.nom}`}
+                              onClick={() => {
+                                setBrouillon({ ...brouillon, benevoles: brouillon.benevoles.filter((item) => item !== id) });
+                                setErreur("");
+                              }}
+                            >
+                              Retirer
+                            </button>
+                          </div>
+                        );
+                      })}
+                      <label>
+                        Bénévole à ajouter
+                        <select value={benevoleId} onChange={(event) => {
+                          setBenevoleId(event.target.value);
+                          setErreur("");
+                        }}>
+                          <option value="">Choisir un bénévole</option>
+                          {benevoles.filter((personne) => !brouillon.benevoles.includes(personne.id)).map((personne) => (
+                            <option key={personne.id} value={personne.id}>{personne.nom}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <button className="secondaire" type="button" onClick={() => ajouterBenevole(brouillon)} disabled={!benevole}>
+                        Ajouter au quart
+                      </button>
+                    </fieldset>
+                  ) : null}
+
+                  {erreur ? <p className="message" role="alert">{erreur}</p> : null}
+                  <div className="coordination-actions">
+                    <button className="primaire" type="submit">
+                      {enregistrement ? "Enregistrement..." : brouillon.id === "" ? "Créer le quart" : "Enregistrer"}
+                    </button>
+                    <button className="secondaire" type="button" onClick={fermerEditeur}>Annuler</button>
+                  </div>
+                </fieldset>
+              </form>
+            </div>
+          </div>
         ) : null}
       </div>
     </main>

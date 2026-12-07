@@ -189,13 +189,35 @@
   font-size: 0.75rem;
 }
 
-.coordination-editeur {
-  margin-top: 1rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--bordure);
+.modal-fond {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: rgba(23, 55, 44, 0.45);
+  backdrop-filter: blur(4px);
 }
 
-.coordination-editeur select {
+.modal-contenu {
+  width: min(520px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+  border-radius: 20px;
+  background: var(--papier);
+  box-shadow: 0 24px 60px rgba(23, 55, 44, 0.2);
+}
+
+.modal-contenu h3 {
+  margin: 0 0 1.25rem;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.5rem;
+  font-weight: 500;
+}
+
+.modal-contenu select {
   min-width: 0;
   min-height: 48px;
   padding: 0.6rem;
@@ -203,6 +225,7 @@
   border-radius: 0.65rem;
   background: white;
   color: var(--encre);
+  font: inherit;
 }
 
 .coordination-benevoles {
