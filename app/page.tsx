@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { normaliserTelephoneE164 } from "@/lib/rappels-sms";
@@ -203,7 +204,7 @@ export default function Home() {
     }
   };
 
-  const nouvelleInscription = useCallback(() => {
+  const nouvelleInscription = () => {
     setGestion(null);
     setPreuveActive(null);
     setEtatReprise("inactive");
@@ -213,18 +214,7 @@ export default function Home() {
     setConsentementSms(false);
     setConfirmation(null);
     setMessage("");
-  }, []);
-
-  useEffect(() => {
-    if (!confirmation) return;
-
-    const retourAccueil = window.setTimeout(() => {
-      nouvelleInscription();
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }, 5000);
-
-    return () => window.clearTimeout(retourAccueil);
-  }, [confirmation, nouvelleInscription]);
+  };
 
   const sauvegarder = async (evenement: FormEvent<HTMLFormElement>) => {
     evenement.preventDefault();
@@ -335,7 +325,14 @@ export default function Home() {
     <main>
       <header className="entete">
         <a className="marque" href="#contenu" aria-label="Panier Solidaire — accueil">
-          <span aria-hidden="true">P</span>
+          <Image
+            className="marque-logo"
+            src="/panier-solidaire-logo.png"
+            alt=""
+            width={40}
+            height={40}
+            priority
+          />
           Panier Solidaire
         </a>
         <nav className="nav-principale" aria-label="Navigation principale">
@@ -381,7 +378,6 @@ export default function Home() {
                   ? "Un SMS de confirmation avec le lien calendrier a été envoyé."
                   : "Ton inscription est confirmée, mais le SMS n’a pas pu être envoyé."
                 : "Ton inscription a été enregistrée. Communique avec l’équipe pour la modifier."}
-              Retour automatique à l’accueil dans 5 secondes.
             </p>
             <a className="lien-calendrier" href={`/c/${confirmation.quart.id}`}>
               Ajouter à mon calendrier

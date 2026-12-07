@@ -85,14 +85,12 @@ label.quart {
   text-decoration: none;
 }
 
-.marque span {
-  display: grid;
-  width: 36px;
-  height: 36px;
-  place-items: center;
-  border-radius: 10px 10px 18px;
-  background: var(--vert);
-  color: white;
+.marque-logo {
+  display: block;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  object-fit: cover;
 }
 
 .contenu {

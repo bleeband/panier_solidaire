@@ -7,7 +7,6 @@ import { type FormEvent, useEffect, useState } from "react";
 import type { Quart as QuartBase } from "./donnees-demo";
 import "./coordination.css";
 import { heureMontreal } from "@/lib/heure-montreal";
-import { ajouterJours, construireCalendrierSemaine } from "@/lib/calendrier-semaine";
 
 const formatSemaine = new Intl.DateTimeFormat("fr-CA", {
   day: "numeric",
@@ -16,18 +15,20 @@ const formatSemaine = new Intl.DateTimeFormat("fr-CA", {
   timeZone: "UTC",
 });
 
-const formatNomJour = new Intl.DateTimeFormat("fr-CA", {
+const formatJour = new Intl.DateTimeFormat("fr-CA", {
   weekday: "long",
-  timeZone: "UTC",
-});
-
-const formatDateJour = new Intl.DateTimeFormat("fr-CA", {
   day: "numeric",
   month: "long",
   timeZone: "UTC",
 });
 
 const dateUTC = (date: string) => new Date(`${date}T00:00:00Z`);
+
+function ajouterJours(date: string, jours: number) {
+  const jour = dateUTC(date);
+  jour.setUTCDate(jour.getUTCDate() + jours);
+  return jour.toISOString().slice(0, 10);
+}
 
 type Presence = { id: string; benevole_id: string; presence: boolean | null };
 type Quart = QuartBase & { presences: Presence[] };
@@ -100,8 +101,25 @@ export default function Horaire() {
   }
 
   const finSemaine = debutSemaine ? ajouterJours(debutSemaine, 6) : "";
-  const joursSemaine = construireCalendrierSemaine(debutSemaine, quarts);
-  const quartsVisibles = joursSemaine.flatMap((jour) => jour.quarts);
+  const quartsVisibles = quarts
+    .filter((quart) => quart.date >= debutSemaine && quart.date <= finSemaine)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.debut.localeCompare(b.debut));
+
+  const joursSemaine = debutSemaine
+  ? Array.from({ length: 7 }, (_, index) => {
+      const date = ajouterJours(debutSemaine, index);
+
+      return {
+        date,
+        nom: formatJour.format(dateUTC(date)),
+        quarts: quartsVisibles
+          .filter((quart) => quart.date === date)
+          .sort((a, b) => a.debut.localeCompare(b.debut)),
+      };
+    })
+  : [];
+
+
   const quartsNonCombles = quartsVisibles.filter((quart) => quart.benevoles.length < quart.capacite).length;
   const benevole = benevoles.find((personne) => personne.id === benevoleId);
 
@@ -281,7 +299,7 @@ export default function Horaire() {
         {erreurChargement ? (
           <div role="alert">
             <p>{erreurChargement}</p>
-            <button className="secondaire" type="button" onClick={actualiser}>Réessayer</button>
+            <button className="secondaire coordination-hors-impression" type="button" onClick={actualiser}>Réessayer</button>
           </div>
         ) : null}
         {!chargement && !erreurChargement && debutSemaine ? (
@@ -339,20 +357,19 @@ export default function Horaire() {
               </fieldset>
             </form>
           ) : null}
-          {quartsVisibles.length === 0 ? <p>Aucun quart prévu cette semaine.</p> : null}
+
 
           <div className="coordination-calendrier">
             {joursSemaine.map((jour) => (
-              <section className="coordination-colonne" key={jour.date} aria-labelledby={`jour-${jour.date}`}>
-                <header className="coordination-colonne-entete">
-                  <h3 id={`jour-${jour.date}`}>
-                    <span>{formatNomJour.format(dateUTC(jour.date))}</span>
-                    <time dateTime={jour.date}>{formatDateJour.format(dateUTC(jour.date))}</time>
-                  </h3>
-                </header>
-                <div className="coordination-jour-quarts">
-                  {jour.quarts.length === 0 ? <p className="coordination-vide">Aucun quart</p> : null}
-                  {jour.quarts.map((quart) => {
+                <section className="coordination-colonne-jour" key={jour.date}>
+                  <header className="coordination-entete-jour">
+                    <h3>{jour.nom}</h3>
+                    <span>{jour.quarts.length} quart(s)</span>
+                  </header>
+
+                  <div className="coordination-quarts-jour">
+                    {jour.quarts.length === 0 ? <p>Aucun quart</p> : null}
+                    {jour.quarts.map((quart) => {
               const places = Math.max(0, quart.capacite - quart.benevoles.length);
               const edition = brouillon?.id === quart.id ? brouillon : null;
               const quartTermine = !!maintenant && quart.date + "T" + quart.fin <= maintenant;
@@ -370,16 +387,21 @@ export default function Horaire() {
                     </span>
                   </div>
 
-                  <div className="coordination-hors-impression">
                     <div className="coordination-inscrits">
-                      <strong>Bénévoles inscrits</strong>
-                      {!inscrits.length ? <span>Aucun pour le moment</span> : inscrits.map((personne) => {
+                      <strong className="coordination-hors-impression">Bénévoles inscrits</strong>
+                      {!inscrits.length ? (
+                        <>
+                          <span className="coordination-hors-impression">Aucun pour le moment</span>
+                          <span className="coordination-impression-seulement">Aucun bénévole inscrit</span>
+                        </>
+                      ) : inscrits.map((personne) => {
                         const inscription = quart.presences.find((item) => item.benevole_id === personne.id);
                         return (
                           <label className="coordination-inscription" key={personne.id}>
                             <span>{personne.nom}</span>
                             {inscription ? (
                               <select
+                                className="coordination-hors-impression"
                                 aria-label={`Présence de ${personne.nom}`}
                                 disabled={!!brouillon || enregistrement}
                                 value={inscription.presence === null ? "" : String(inscription.presence)}
@@ -393,8 +415,10 @@ export default function Horaire() {
                             ) : null}
                           </label>
                         );
-                      })}
-                    </div>
+                             })}
+                           </div>
+
+                  <div className="coordination-hors-impression">
                     {!edition ? (
                       <button className="secondaire" type="button" onClick={() => modifierQuart(quart)} disabled={!!brouillon || enregistrement}>
                         Modifier
@@ -404,7 +428,7 @@ export default function Horaire() {
                       <button className="secondaire" type="button" onClick={() => supprimerQuart(quart)} disabled={!!brouillon || enregistrement}>
                         Supprimer
                       </button>
-                    ) : null}
+                      ) : null}
                   </div>
 
                   {edition ? (
@@ -481,12 +505,12 @@ export default function Horaire() {
                   ) : null}
                 </article>
               );
-                  })}
-                </div>
-              </section>
-            ))}
+            })}
           </div>
         </section>
+      ))}
+    </div>
+    </section>
         ) : null}
       </div>
     </main>
