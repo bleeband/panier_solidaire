@@ -247,6 +247,68 @@ h2 {
   box-shadow: 0 24px 60px rgba(23, 55, 44, 0.09);
 }
 
+.onglets-jours {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--bordure);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.onglet-jour {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 48px;
+  min-height: 60px;
+  padding: 6px 8px;
+  border: 1px solid var(--bordure);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--encre);
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+
+.onglet-jour:hover {
+  border-color: var(--vert);
+  background: #f8faf7;
+}
+
+.onglet-actif {
+  border-color: var(--vert);
+  background: var(--vert);
+  color: white;
+}
+
+.onglet-actif:hover {
+  background: var(--vert-fonce);
+}
+
+.onglet-numero {
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.onglet-nom-jour {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.jour-courant {
+  margin: 0 0 12px;
+  color: var(--orange);
+  font-size: 0.85rem;
+  font-weight: 800;
+  text-transform: capitalize;
+}
+
 .liste-quarts {
   display: grid;
   gap: 14px;

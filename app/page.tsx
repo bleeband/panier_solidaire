@@ -53,6 +53,23 @@ const lirePreuves = (sauvegarde: unknown) => {
   return Array.isArray(liste) ? liste.filter(preuveValide) : [];
 };
 
+/** Regroupe les quarts par date ISO (YYYY-MM-DD). */
+function grouperParJour(quarts: Quart[]) {
+  const groupes: { date: string; libelle: string; quarts: Quart[] }[] = [];
+  const index = new Map<string, number>();
+
+  for (const quart of quarts) {
+    let pos = index.get(quart.date);
+    if (pos === undefined) {
+      pos = groupes.length;
+      index.set(quart.date, pos);
+      groupes.push({ date: quart.date, libelle: formatDate(quart.date), quarts: [] });
+    }
+    groupes[pos].quarts.push(quart);
+  }
+  return groupes;
+}
+
 export default function Home() {
   const [coordonnees, setCoordonnees] = useState(COORDONNEES_VIDES);
   const [ancienBrouillon, setAncienBrouillon] = useState(false);
@@ -62,6 +79,7 @@ export default function Home() {
   const [quartId, setQuartId] = useState("");
   const [envoi, setEnvoi] = useState(false);
   const [message, setMessage] = useState("");
+  const [jourActif, setJourActif] = useState("");
   const [confirmation, setConfirmation] = useState<{
     prenom: string;
     quart: Quart;
@@ -399,39 +417,66 @@ export default function Home() {
               </>
             ) : null}
             {quarts?.length === 0 ? <p>Aucun quart à afficher pour le moment.</p> : null}
-            <div className="liste-quarts">
-              {quarts?.map((quart) => {
-                const places = quart.placesRestantes;
+            {quarts && quarts.length > 0 ? (() => {
+              const jours = grouperParJour(quarts);
+              const jourSelectionne = jourActif && jours.some((j) => j.date === jourActif) ? jourActif : jours[0].date;
 
-                return (
-                  <label
-                    className={`quart ${quartId === quart.id ? "quart-selectionne" : ""}`}
-                    key={quart.id}
-                  >
-                    <input
-                      type="radio"
-                      name="quart"
-                      value={quart.id}
-                      checked={quartId === quart.id}
-                      disabled={
-                        (places <= 0 && quart.id !== quartEnregistreId) ||
-                        envoi ||
-                        Boolean(confirmation)
-                      }
-                      onChange={() => setQuartId(quart.id)}
-                    />
-                    <span className="quart-date">{formatDate(quart.date)}</span>
-                    <strong>{quart.tache}</strong>
-                    <span>
-                      {quart.heureDebut} à {quart.heureFin}
-                    </span>
-                    <span className="places">
-                      {places <= 0 ? "Complet" : `${places} place${places > 1 ? "s" : ""}`}
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
+              return (
+                <>
+                  <nav className="onglets-jours" aria-label="Choisir une journée">
+                    {jours.map((jour) => (
+                      <button
+                        key={jour.date}
+                        type="button"
+                        className={`onglet-jour ${jourSelectionne === jour.date ? "onglet-actif" : ""}`}
+                        onClick={() => setJourActif(jour.date)}
+                      >
+                        <span className="onglet-numero">
+                          {Number(jour.date.slice(8, 10))}
+                        </span>
+                        <span className="onglet-nom-jour">
+                          {new Intl.DateTimeFormat("fr-CA", { weekday: "short", timeZone: "America/Toronto" }).format(new Date(`${jour.date}T12:00:00Z`)).replace(".", "")}
+                        </span>
+                      </button>
+                    ))}
+                  </nav>
+                  <p className="jour-courant">{jours.find((j) => j.date === jourSelectionne)?.libelle}</p>
+                  <div className="liste-quarts">
+                    {jours
+                      .find((j) => j.date === jourSelectionne)
+                      ?.quarts.map((quart) => {
+                        const places = quart.placesRestantes;
+                        return (
+                          <label
+                            className={`quart ${quartId === quart.id ? "quart-selectionne" : ""}`}
+                            key={quart.id}
+                          >
+                            <input
+                              type="radio"
+                              name="quart"
+                              value={quart.id}
+                              checked={quartId === quart.id}
+                              disabled={
+                                (places <= 0 && quart.id !== quartEnregistreId) ||
+                                envoi ||
+                                Boolean(confirmation)
+                              }
+                              onChange={() => setQuartId(quart.id)}
+                            />
+                            <strong>{quart.tache}</strong>
+                            <span>
+                              {quart.heureDebut} à {quart.heureFin}
+                            </span>
+                            <span className="places">
+                              {places <= 0 ? "Complet" : `${places} place${places > 1 ? "s" : ""}`}
+                            </span>
+                          </label>
+                        );
+                      })}
+                  </div>
+                </>
+              );
+            })() : null}
           </section>
 
           {!confirmation ? (
