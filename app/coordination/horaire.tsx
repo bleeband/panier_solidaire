@@ -7,6 +7,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import type { Quart as QuartBase } from "./donnees-demo";
 import "./coordination.css";
 import { heureMontreal } from "@/lib/heure-montreal";
+import { ajouterJours, construireCalendrierSemaine } from "@/lib/calendrier-semaine";
 
 const formatSemaine = new Intl.DateTimeFormat("fr-CA", {
   day: "numeric",
@@ -15,20 +16,18 @@ const formatSemaine = new Intl.DateTimeFormat("fr-CA", {
   timeZone: "UTC",
 });
 
-const formatJour = new Intl.DateTimeFormat("fr-CA", {
+const formatNomJour = new Intl.DateTimeFormat("fr-CA", {
   weekday: "long",
+  timeZone: "UTC",
+});
+
+const formatDateJour = new Intl.DateTimeFormat("fr-CA", {
   day: "numeric",
   month: "long",
   timeZone: "UTC",
 });
 
 const dateUTC = (date: string) => new Date(`${date}T00:00:00Z`);
-
-function ajouterJours(date: string, jours: number) {
-  const jour = dateUTC(date);
-  jour.setUTCDate(jour.getUTCDate() + jours);
-  return jour.toISOString().slice(0, 10);
-}
 
 type Presence = { id: string; benevole_id: string; presence: boolean | null };
 type Quart = QuartBase & { presences: Presence[] };
@@ -101,9 +100,8 @@ export default function Horaire() {
   }
 
   const finSemaine = debutSemaine ? ajouterJours(debutSemaine, 6) : "";
-  const quartsVisibles = quarts
-    .filter((quart) => quart.date >= debutSemaine && quart.date <= finSemaine)
-    .sort((a, b) => a.date.localeCompare(b.date) || a.debut.localeCompare(b.debut));
+  const joursSemaine = construireCalendrierSemaine(debutSemaine, quarts);
+  const quartsVisibles = joursSemaine.flatMap((jour) => jour.quarts);
   const quartsNonCombles = quartsVisibles.filter((quart) => quart.benevoles.length < quart.capacite).length;
   const benevole = benevoles.find((personne) => personne.id === benevoleId);
 
@@ -343,8 +341,18 @@ export default function Horaire() {
           ) : null}
           {quartsVisibles.length === 0 ? <p>Aucun quart prévu cette semaine.</p> : null}
 
-          <div className="coordination-liste">
-            {quartsVisibles.map((quart) => {
+          <div className="coordination-calendrier">
+            {joursSemaine.map((jour) => (
+              <section className="coordination-colonne" key={jour.date} aria-labelledby={`jour-${jour.date}`}>
+                <header className="coordination-colonne-entete">
+                  <h3 id={`jour-${jour.date}`}>
+                    <span>{formatNomJour.format(dateUTC(jour.date))}</span>
+                    <time dateTime={jour.date}>{formatDateJour.format(dateUTC(jour.date))}</time>
+                  </h3>
+                </header>
+                <div className="coordination-jour-quarts">
+                  {jour.quarts.length === 0 ? <p className="coordination-vide">Aucun quart</p> : null}
+                  {jour.quarts.map((quart) => {
               const places = Math.max(0, quart.capacite - quart.benevoles.length);
               const edition = brouillon?.id === quart.id ? brouillon : null;
               const quartTermine = !!maintenant && quart.date + "T" + quart.fin <= maintenant;
@@ -354,7 +362,6 @@ export default function Horaire() {
                 <article className="coordination-carte" key={quart.id} aria-labelledby={`quart-${quart.id}`}>
                   <div className="coordination-resume">
                     <div>
-                      <p className="coordination-jour"><time dateTime={quart.date}>{formatJour.format(dateUTC(quart.date))}</time></p>
                       <h3 id={`quart-${quart.id}`}>{quart.tache}</h3>
                       <p>{quart.debut} à {quart.fin}</p>
                     </div>
@@ -474,7 +481,10 @@ export default function Horaire() {
                   ) : null}
                 </article>
               );
-            })}
+                  })}
+                </div>
+              </section>
+            ))}
           </div>
         </section>
         ) : null}
