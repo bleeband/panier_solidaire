@@ -212,6 +212,23 @@ h2 {
   font-size: 0.86rem;
 }
 
+.lien-calendrier {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  margin-top: 1rem;
+  padding: 0 16px;
+  border: 1px solid var(--vert);
+  border-radius: 11px;
+  color: var(--vert-fonce);
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.lien-calendrier:hover {
+  background: var(--papier);
+}
+
 .grille {
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
@@ -350,6 +367,27 @@ textarea:focus {
   margin: -0.8rem 0 0;
   color: #60756d;
   font-size: 0.78rem;
+}
+
+.consentement-sms {
+  grid-template-columns: auto 1fr;
+  gap: 0.75rem;
+  align-items: start;
+  padding: 14px;
+  border: 1px solid var(--bordure);
+  border-radius: 11px;
+  background: #f8faf7;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.consentement-sms input {
+  width: 20px;
+  min-width: 20px;
+  height: 20px;
+  min-height: 20px;
+  margin: 1px 0 0;
+  accent-color: var(--vert);
 }
 
 .avis {

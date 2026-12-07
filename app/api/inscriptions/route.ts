@@ -2,8 +2,25 @@ import { prisma } from "@/lib/prisma";
 import { quartPasse } from "@/lib/heure-montreal";
 import { Prisma } from "../../generated/prisma/client";
 import { creerJetonGestion } from "@/lib/gestion-inscription";
+import { normaliserTelephoneE164 } from "@/lib/rappels-sms";
+import { envoyerConfirmationInscriptionSms } from "@/lib/confirmation-inscription-sms";
 
 const texte = (valeur: unknown) => typeof valeur === "string" ? valeur.trim() : "";
+
+function urlCalendrier(request: Request, quartId: string) {
+    const origineConfiguree = process.env.APP_URL?.trim();
+    if (origineConfiguree) {
+        try {
+            const url = new URL(origineConfiguree);
+            if (url.protocol === "https:" || (process.env.NODE_ENV !== "production" && url.protocol === "http:")) {
+                return new URL(`/c/${quartId}`, url).toString();
+            }
+        } catch {
+            return null;
+        }
+    }
+    return process.env.NODE_ENV === "production" ? null : new URL(`/c/${quartId}`, request.url).toString();
+}
 
 export async function POST(request: Request) {
     const data = await request.json().catch(() => null);
@@ -12,13 +29,16 @@ export async function POST(request: Request) {
     const nom = texte(data?.nom);
     const telephone = texte(data?.telephone);
     const courriel = texte(data?.courriel).toLowerCase() || null;
+    const consentementSms = data?.consentementSms;
+    const telephoneSms = consentementSms === true ? normaliserTelephoneE164(telephone) : null;
 
     if (
         !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(quartId) ||
         !prenom || prenom.length > 100 ||
         !nom || nom.length > 100 ||
         (!telephone && !courriel) || telephone.length > 20 ||
-        (courriel && (courriel.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(courriel)))
+        (courriel && (courriel.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(courriel))) ||
+        typeof consentementSms !== "boolean" || (consentementSms && !telephoneSms)
     ) {
         return Response.json({ erreur: "Vérifie les informations du formulaire." }, { status: 400 });
     }
@@ -26,15 +46,18 @@ export async function POST(request: Request) {
     const nouveauBenevole = {
         prenom,
         nom,
-        telephone,
+        telephone: telephoneSms ?? telephone,
         courriel,
+        consentement_sms: consentementSms,
+        consentement_sms_le: consentementSms ? new Date() : null,
+        retrait_sms_le: null,
     };
     const gestion = creerJetonGestion();
 
     // La capacité doit être vérifiée dans la même transaction que l'inscription.
     for (let tentative = 1; tentative <= 3; tentative++) {
         try {
-            return await prisma.$transaction(async (tx) => {
+            const resultat = await prisma.$transaction(async (tx) => {
                 const quart = await tx.quart.findUnique({
                     where: { id: quartId },
                     include: { _count: { select: { inscriptions: true } } },
@@ -60,11 +83,30 @@ export async function POST(request: Request) {
                     },
                 });
 
-                return Response.json(
-                    { inscriptionId: inscription.id, gestionToken: gestion.jeton },
-                    { status: 201, headers: { "Cache-Control": "no-store" } },
-                );
+                return {
+                    inscriptionId: inscription.id,
+                    benevoleId: inscription.benevole_id,
+                };
             }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+
+            if (resultat instanceof Response) return resultat;
+
+            const calendrierUrl = urlCalendrier(request, quartId);
+            const smsConfirmation = Boolean(
+                consentementSms && telephoneSms && calendrierUrl &&
+                await envoyerConfirmationInscriptionSms({
+                    inscriptionId: resultat.inscriptionId,
+                    benevoleId: resultat.benevoleId,
+                    quartId,
+                    destinataire: telephoneSms,
+                    calendrierUrl,
+                }),
+            );
+
+            return Response.json(
+                { inscriptionId: resultat.inscriptionId, gestionToken: gestion.jeton, smsConfirmation },
+                { status: 201, headers: { "Cache-Control": "no-store" } },
+            );
         } catch (error) {
             if (error instanceof Prisma.PrismaClientKnownRequestError) {
                 if (error.code === "P2034" || error.code === "P2002") {

@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { quartPasse } from "@/lib/heure-montreal";
 import { Prisma } from "../../../generated/prisma/client";
 import { jetonValide, lireJetonGestion } from "@/lib/gestion-inscription";
+import { normaliserTelephoneE164 } from "@/lib/rappels-sms";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const texte = (valeur: unknown) => typeof valeur === "string" ? valeur.trim() : "";
@@ -29,6 +30,7 @@ export async function GET(request: Request, contexte: { params: Promise<{ id: st
     nom: inscription.benevole.nom,
     telephone: inscription.benevole.telephone,
     courriel: inscription.benevole.courriel ?? "",
+    consentementSms: inscription.benevole.consentement_sms,
   }, { headers: { "Cache-Control": "no-store" } });
 }
 
@@ -43,15 +45,21 @@ export async function PATCH(request: Request, contexte: { params: Promise<{ id: 
   const nom = texte(data?.nom);
   const telephone = texte(data?.telephone);
   const courriel = texte(data?.courriel).toLowerCase() || null;
+  const consentementSms = data?.consentementSms;
+  const telephoneSms = consentementSms === true ? normaliserTelephoneE164(telephone) : null;
   if (!uuid.test(quartId) || !prenom || prenom.length > 100 || !nom || nom.length > 100 ||
       (!telephone && !courriel) || telephone.length > 20 ||
-      (courriel && (courriel.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(courriel)))) {
+      (courriel && (courriel.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(courriel))) ||
+      typeof consentementSms !== "boolean" || (consentementSms && !telephoneSms)) {
     return Response.json({ erreur: "Vérifie les informations du formulaire." }, { status: 400 });
   }
 
   try {
     return await prisma.$transaction(async (tx) => {
-      const inscription = await tx.inscription.findUnique({ where: { id } });
+      const inscription = await tx.inscription.findUnique({
+        where: { id },
+        include: { benevole: true },
+      });
       if (!inscription || !jetonValide(jeton, inscription.gestion_token_hash)) return refus();
 
       if (quartId !== inscription.quart_id) {
@@ -77,7 +85,23 @@ export async function PATCH(request: Request, contexte: { params: Promise<{ id: 
 
       await tx.benevole.update({
         where: { id: inscription.benevole_id },
-        data: { prenom, nom, telephone, courriel },
+        data: {
+          prenom,
+          nom,
+          telephone: telephoneSms ?? telephone,
+          courriel,
+          consentement_sms: consentementSms,
+          consentement_sms_le: consentementSms
+            ? inscription.benevole.consentement_sms
+              ? inscription.benevole.consentement_sms_le ?? new Date()
+              : new Date()
+            : inscription.benevole.consentement_sms_le,
+          retrait_sms_le: consentementSms
+            ? null
+            : inscription.benevole.consentement_sms
+              ? new Date()
+              : inscription.benevole.retrait_sms_le,
+        },
       });
       await tx.inscription.update({ where: { id }, data: { quart_id: quartId } });
       return Response.json({ inscriptionId: id });

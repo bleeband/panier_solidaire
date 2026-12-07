@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { normaliserTelephoneE164 } from "@/lib/rappels-sms";
 
 type Quart = {
   id: string;
@@ -60,8 +61,14 @@ export default function Home() {
   const [quartId, setQuartId] = useState("");
   const [envoi, setEnvoi] = useState(false);
   const [message, setMessage] = useState("");
-  const [confirmation, setConfirmation] = useState<{ prenom: string; quart: Quart } | null>(null);
+  const [confirmation, setConfirmation] = useState<{
+    prenom: string;
+    quart: Quart;
+    smsDemande: boolean;
+    smsConfirmation: boolean;
+  } | null>(null);
   const [gestion, setGestion] = useState<GestionInscription | null>(null);
+  const [consentementSms, setConsentementSms] = useState(false);
   const [preuves, setPreuves] = useState<GestionInscription[]>([]);
   const [preuveActive, setPreuveActive] = useState<GestionInscription | null>(null);
   const [etatReprise, setEtatReprise] = useState<EtatReprise>("inactive");
@@ -93,6 +100,7 @@ export default function Home() {
         prenom: texte(inscription.prenom), nom: texte(inscription.nom),
         telephone: texte(inscription.telephone), courriel: texte(inscription.courriel),
       });
+      setConsentementSms(inscription.consentementSms === true);
       const quartExistant = texte(inscription.quartId);
       setQuartId(quartExistant);
       setQuartEnregistreId(quartExistant);
@@ -188,6 +196,7 @@ export default function Home() {
       setQuartEnregistreId("");
       setQuartId("");
       setCoordonnees(COORDONNEES_VIDES);
+      setConsentementSms(false);
       setMessage("");
     } catch {
       setMessage("Impossible d’effacer le brouillon dans ce navigateur.");
@@ -201,6 +210,7 @@ export default function Home() {
     setQuartEnregistreId("");
     setQuartId("");
     setCoordonnees(COORDONNEES_VIDES);
+    setConsentementSms(false);
     setConfirmation(null);
     setMessage("");
   }, []);
@@ -238,6 +248,11 @@ export default function Home() {
       return;
     }
 
+    if (consentementSms && !normaliserTelephoneE164(champs.telephone)) {
+      setMessage("Ajoute un numéro de téléphone valide pour recevoir le rappel SMS.");
+      return;
+    }
+
     const quart = quarts?.find((option) => option.id === quartId);
     if (!quart || (!gestion && quart.placesRestantes <= 0)) {
       setMessage("Choisis un quart qui a encore une place disponible.");
@@ -253,7 +268,7 @@ export default function Home() {
           "Content-Type": "application/json",
           ...(gestion ? { Authorization: `Bearer ${gestion.gestionToken}` } : {}),
         },
-        body: JSON.stringify({ ...champs, quartId: quart.id }),
+        body: JSON.stringify({ ...champs, quartId: quart.id, consentementSms }),
       });
       const resultat = await reponse.json().catch(() => null);
 
@@ -278,8 +293,14 @@ export default function Home() {
           // L'inscription est confirmée même si le stockage local est indisponible.
         }
         setAncienBrouillon(false);
-        setConfirmation({ prenom: champs.prenom, quart });
+        setConfirmation({
+          prenom: champs.prenom,
+          quart,
+          smsDemande: consentementSms,
+          smsConfirmation: resultat.smsConfirmation === true,
+        });
         setCoordonnees(COORDONNEES_VIDES);
+        setConsentementSms(false);
         rechargerQuarts();
         return;
       }
@@ -355,9 +376,16 @@ export default function Home() {
               <span className="statut">Confirmé</span>
             </article>
             <p className="note-confidentialite">
-              Ton inscription a été enregistrée. Communique avec l’équipe pour la modifier.
+              {confirmation.smsDemande
+                ? confirmation.smsConfirmation
+                  ? "Un SMS de confirmation avec le lien calendrier a été envoyé."
+                  : "Ton inscription est confirmée, mais le SMS n’a pas pu être envoyé."
+                : "Ton inscription a été enregistrée. Communique avec l’équipe pour la modifier."}
               Retour automatique à l’accueil dans 5 secondes.
             </p>
+            <a className="lien-calendrier" href={`/c/${confirmation.quart.id}`}>
+              Ajouter à mon calendrier
+            </a>
           </section>
         ) : null}
 
@@ -495,6 +523,19 @@ export default function Home() {
                     </label>
                   </div>
                   <p className="aide">Un téléphone ou un courriel est requis.</p>
+
+                  <label className="consentement-sms">
+                    <input
+                      type="checkbox"
+                      checked={consentementSms}
+                      onChange={(event) => setConsentementSms(event.target.checked)}
+                    />
+                    <span>
+                      J’accepte de recevoir par SMS la confirmation avec le lien calendrier et un
+                      rappel opérationnel la veille de mon quart. Je peux retirer ce consentement ici
+                      ou répondre STOP en tout temps.
+                    </span>
+                  </label>
                 </fieldset>
 
                 <div className="avis">

@@ -13,14 +13,17 @@ datasource db {
 }
 
 model Benevole {
-  id               String  @id @default(uuid()) @db.Uuid
-  nom              String  @db.VarChar(100)
-  prenom           String  @db.VarChar(100)
-  courriel         String? @db.VarChar(255)
-  telephone        String  @db.VarChar(20)
-  disponibilites   String?
-  taches_preferees String?
-  mot_de_passe     String? @db.VarChar(255)
+  id                  String    @id @default(uuid()) @db.Uuid
+  nom                 String    @db.VarChar(100)
+  prenom              String    @db.VarChar(100)
+  courriel            String?   @db.VarChar(255)
+  telephone           String    @db.VarChar(20)
+  disponibilites      String?
+  taches_preferees    String?
+  mot_de_passe        String?   @db.VarChar(255)
+  consentement_sms    Boolean   @default(false)
+  consentement_sms_le DateTime?
+  retrait_sms_le      DateTime?
 
   inscriptions Inscription[]
 }
@@ -34,6 +37,7 @@ model Quart {
   tache                   String
 
   inscriptions Inscription[]
+  rappels_sms  RappelSms[]
 }
 
 model Inscription {
@@ -44,8 +48,27 @@ model Inscription {
   date_inscription   DateTime @default(now())
   gestion_token_hash String?  @unique @db.Char(64)
 
-  benevole Benevole @relation(fields: [benevole_id], references: [id])
-  quart    Quart    @relation(fields: [quart_id], references: [id])
+  benevole    Benevole    @relation(fields: [benevole_id], references: [id])
+  quart       Quart       @relation(fields: [quart_id], references: [id])
+  rappels_sms RappelSms[]
 
   @@unique([benevole_id, quart_id])
+}
+
+model RappelSms {
+  id                 String    @id @default(uuid()) @db.Uuid
+  inscription_id     String    @db.Uuid
+  quart_id           String    @db.Uuid
+  type               String    @default("RAPPEL") @db.VarChar(20)
+  statut             String    @db.VarChar(20)
+  twilio_message_sid String?   @db.VarChar(34)
+  erreur_code        String?   @db.VarChar(20)
+  cree_le            DateTime  @default(now())
+  envoye_le          DateTime?
+
+  inscription Inscription @relation(fields: [inscription_id], references: [id], onDelete: Cascade)
+  quart       Quart       @relation(fields: [quart_id], references: [id], onDelete: Cascade)
+
+  @@unique([inscription_id, quart_id, type])
+  @@index([quart_id, statut])
 }
