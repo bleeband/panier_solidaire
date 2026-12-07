@@ -4,76 +4,142 @@ import Image from "next/image";
 import Link from "next/link";
 import { deconnecter } from "../connexion/actions";
 import { useState } from "react";
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 
+/**
+ * Formate un nombre d'heures en texte lisible (ex: 12,5)
+ * @param {number} heures - Nombre d'heures a afficher
+ * @returns {string} Texte formate selon la locale fr-CA
+ */
 const afficherHeures = (heures: number) =>
   new Intl.NumberFormat("fr-CA", {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   }).format(heures);
 
-const echapperPDF = (texte: string) =>
-  texte.normalize("NFD").replace(/\p{M}/gu, "").replace(/\s/g, " ")
-    .replaceAll("\\", "\\\\").replaceAll("(", "\\(").replaceAll(")", "\\)");
-
 const NOMS_DES_MOIS = [
-  "janvier", "février", "mars", "avril", "mai", "juin",
-  "juillet", "août", "septembre", "octobre", "novembre", "décembre",
+  "janvier", "fevrier", "mars", "avril", "mai", "juin",
+  "juillet", "aout", "septembre", "octobre", "novembre", "decembre",
 ];
 
+/**
+ * Convertit un code mois "AAAA-MM" en texte lisible (ex: "janvier 2026")
+ */
 function nomDuMois(mois: string) {
   const [annee, numero] = mois.split("-");
   return `${NOMS_DES_MOIS[Number(numero) - 1]} ${annee}`;
 }
 
-const creerPDF = (periode: string, total: number) => {
-  const contenu = [
-    "BT",
-    "/F1 24 Tf",
-    "72 740 Td",
-    `(${echapperPDF("Panier Solidaire")}) Tj`,
-    "0 -42 Td",
-    "/F1 18 Tf",
-    `(${echapperPDF("Rapport des heures de benevolat")}) Tj`,
-    "0 -52 Td",
-    "/F1 13 Tf",
-    `(${echapperPDF(periode)}) Tj`,
-    "0 -44 Td",
-    "/F1 28 Tf",
-    `(${echapperPDF(`${afficherHeures(total).replace(",", ".")} heures`)}) Tj`,
-    "0 -38 Td",
-    "/F1 11 Tf",
-    `(${echapperPDF("Total des heures de benevolat confirmees")}) Tj`,
-    "ET",
-  ].join("\n");
+/** Capitalize la premiere lettre */
+function majuscule(texte: string) {
+  return texte.charAt(0).toUpperCase() + texte.slice(1);
+}
 
-  const objets = [
-    "<< /Type /Catalog /Pages 2 0 R >>",
-    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
-    `<< /Length ${contenu.length} >>\nstream\n${contenu}\nendstream`,
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-    `<< /Title (${echapperPDF(`Rapport ${periode}`)}) /Author (${echapperPDF("Panier Solidaire")}) >>`,
-  ];
+type DetailMois = { mois: string; heures: number };
 
-  let document = "%PDF-1.4\n";
-  const positions = [0];
-  for (const [index, objet] of objets.entries()) {
-    positions.push(new TextEncoder().encode(document).length);
-    document += `${index + 1} 0 obj\n${objet}\nendobj\n`;
+/**
+ * Genere un PDF enrichi avec logo, total et detail par mois via pdf-lib
+ * @param {string} periode - Texte de la periode (ex: "janvier 2026 a decembre 2026")
+ * @param {number} total - Total des heures pour la periode
+ * @param {DetailMois[]} detailsMois - Detail des heures par mois
+ */
+async function creerPDF(periode: string, total: number, detailsMois: DetailMois[]) {
+  const doc = await PDFDocument.create();
+  const helvetica = await doc.embedFont(StandardFonts.Helvetica);
+  const helveticaBold = await doc.embedFont(StandardFonts.HelveticaBold);
+
+  // Charger et embarquer le logo
+  const logoReponse = await fetch("/panier-solidaire-logo.png");
+  const logoOctets = new Uint8Array(await logoReponse.arrayBuffer());
+  const logoImage = await doc.embedPng(logoOctets);
+  const logoTaille = logoImage.scaleToFit(60, 60);
+
+  const page = doc.addPage([612, 792]);
+  const vert = rgb(0.14, 0.36, 0.17);
+  const gris = rgb(0.4, 0.4, 0.4);
+  const grisClair = rgb(0.93, 0.93, 0.93);
+  let y = 740;
+
+  // -- En-tete : logo + nom de l'organisme --
+  page.drawImage(logoImage, { x: 50, y: y - logoTaille.height + 10, width: logoTaille.width, height: logoTaille.height });
+  page.drawText("Panier Solidaire", { x: 50 + logoTaille.width + 12, y: y - 8, size: 22, font: helveticaBold, color: vert });
+  page.drawText("Banque alimentaire", { x: 50 + logoTaille.width + 12, y: y - 28, size: 11, font: helvetica, color: gris });
+
+  // Ligne de separation
+  y -= logoTaille.height + 20;
+  page.drawLine({ start: { x: 50, y }, end: { x: 562, y }, thickness: 1, color: grisClair });
+
+  // -- Titre du rapport --
+  y -= 35;
+  page.drawText("Rapport des heures de benevolat", { x: 50, y, size: 18, font: helveticaBold, color: rgb(0.1, 0.1, 0.1) });
+
+  // -- Periode --
+  y -= 28;
+  page.drawText(`Periode : ${periode}`, { x: 50, y, size: 12, font: helvetica, color: gris });
+
+  // -- Date de generation --
+  y -= 20;
+  const maintenant = new Date();
+  const dateGeneration = maintenant.toLocaleDateString("fr-CA", { year: "numeric", month: "long", day: "numeric" });
+  page.drawText(`Genere le ${dateGeneration}`, { x: 50, y, size: 10, font: helvetica, color: gris });
+
+  // -- Bloc total --
+  y -= 45;
+  page.drawRectangle({ x: 50, y: y - 50, width: 512, height: 70, color: rgb(0.95, 0.98, 0.95), borderColor: vert, borderWidth: 1 });
+  page.drawText("Total des heures de benevolat confirmees", { x: 65, y: y - 5, size: 11, font: helvetica, color: gris });
+  page.drawText(`${afficherHeures(total).replace(",", ".")} heures`, { x: 65, y: y - 35, size: 28, font: helveticaBold, color: vert });
+
+  // -- Detail par mois (si plusieurs mois) --
+  if (detailsMois.length > 1) {
+    y -= 100;
+    page.drawText("Detail par mois", { x: 50, y, size: 14, font: helveticaBold, color: rgb(0.1, 0.1, 0.1) });
+    y -= 8;
+    page.drawLine({ start: { x: 50, y }, end: { x: 562, y }, thickness: 0.5, color: grisClair });
+
+    // En-tete du tableau
+    y -= 22;
+    page.drawText("Mois", { x: 60, y, size: 10, font: helveticaBold, color: gris });
+    page.drawText("Heures", { x: 460, y, size: 10, font: helveticaBold, color: gris });
+    y -= 5;
+    page.drawLine({ start: { x: 50, y }, end: { x: 562, y }, thickness: 0.5, color: grisClair });
+
+    // Lignes du tableau
+    for (let i = 0; i < detailsMois.length; i++) {
+      const detail = detailsMois[i];
+      y -= 22;
+
+      // Fond alterne pour lisibilite
+      if (i % 2 === 0) {
+        page.drawRectangle({ x: 50, y: y - 5, width: 512, height: 22, color: rgb(0.97, 0.97, 0.97) });
+      }
+
+      page.drawText(majuscule(nomDuMois(detail.mois)), { x: 60, y, size: 11, font: helvetica, color: rgb(0.15, 0.15, 0.15) });
+      const texteHeures = `${afficherHeures(detail.heures).replace(",", ".")} h`;
+      const largeurHeures = helvetica.widthOfTextAtSize(texteHeures, 11);
+      page.drawText(texteHeures, { x: 510 - largeurHeures, y, size: 11, font: helvetica, color: rgb(0.15, 0.15, 0.15) });
+    }
+
+    y -= 5;
+    page.drawLine({ start: { x: 50, y }, end: { x: 562, y }, thickness: 1, color: vert });
+
+    // Ligne total en bas du tableau
+    y -= 22;
+    page.drawText("Total", { x: 60, y, size: 11, font: helveticaBold, color: vert });
+    const texteTotal = `${afficherHeures(total).replace(",", ".")} h`;
+    const largeurTotal = helveticaBold.widthOfTextAtSize(texteTotal, 11);
+    page.drawText(texteTotal, { x: 510 - largeurTotal, y, size: 11, font: helveticaBold, color: vert });
   }
 
-  const positionXref = new TextEncoder().encode(document).length;
-  document += `xref\n0 ${objets.length + 1}\n`;
-  document += "0000000000 65535 f \n";
-  document += positions
-    .slice(1)
-    .map((position) => `${String(position).padStart(10, "0")} 00000 n \n`)
-    .join("");
-  document += `trailer\n<< /Size ${objets.length + 1} /Root 1 0 R /Info 6 0 R >>\n`;
-  document += `startxref\n${positionXref}\n%%EOF`;
+  // -- Pied de page --
+  page.drawLine({ start: { x: 50, y: 50 }, end: { x: 562, y: 50 }, thickness: 0.5, color: grisClair });
+  page.drawText("Ce rapport ne contient aucun detail nominatif.", { x: 50, y: 35, size: 8, font: helvetica, color: gris });
+  page.drawText("Panier Solidaire", { x: 460, y: 35, size: 8, font: helvetica, color: gris });
 
-  return new TextEncoder().encode(document);
-};
+  doc.setTitle(`Rapport ${periode}`);
+  doc.setAuthor("Panier Solidaire");
+
+  return await doc.save();
+}
 
 export default function RapportsPage() {
   const [periodePersonnalisee, setPeriodePersonnalisee] = useState(false);
@@ -105,7 +171,7 @@ export default function RapportsPage() {
         return null;
       }
       setTotalPeriode(donnees.totalHeures);
-      return donnees.totalHeures;
+      return { totalHeures: donnees.totalHeures as number, detailsMois: (donnees.detailsMois ?? []) as DetailMois[] };
 
     } catch {
       setTotalPeriode(null);
@@ -117,13 +183,13 @@ export default function RapportsPage() {
   }
 
   async function telechargerPeriode() {
-    const total = await chargerPeriode();
-    if (total === null) {
+    const resultat = await chargerPeriode();
+    if (resultat === null) {
       return;
     }
 
-    const fichier = creerPDF(periode, total);
-    const url = URL.createObjectURL(new Blob([fichier], { type: "application/pdf" }));
+    const fichier = await creerPDF(periode, resultat.totalHeures, resultat.detailsMois);
+    const url = URL.createObjectURL(new Blob([fichier.buffer as ArrayBuffer], { type: "application/pdf" }));
     const lien = document.createElement("a");
     lien.href = url;
     lien.download = `rapport-heures-${moisDebut === fin ? moisDebut : `${moisDebut}-a-${fin}`}.pdf`;
