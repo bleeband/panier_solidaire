@@ -33,57 +33,64 @@
 
 .coordination-colonne-jour {
   min-width: 0;
-  padding: 0.5rem;
+  padding: 0.4rem;
   border: 1px solid var(--bordure);
   border-radius: 0.75rem;
   background: var(--papier);
 }
 
 .coordination-entete-jour {
-  min-height: 65px;
-  padding: 0.5rem;
-  margin-bottom: 0.75rem;
+  min-height: auto;
+  padding: 0.35rem;
+  margin-bottom: 0.4rem;
   border-bottom: 2px solid var(--bordure);
   overflow-wrap: anywhere;
 }
 
 .coordination-entete-jour h3 {
-  margin: 0 0 0.35rem;
+  margin: 0 0 0.15rem;
   color: var(--vert);
-  font-size: 0.9rem;
+  font-size: 0.8rem;
   font-weight: 800;
   text-transform: capitalize;
 }
 
 .coordination-entete-jour span {
-  font-size: 0.75rem;
-  color: var(--encre);
+  font-size: 0.68rem;
+  color: #60756d;
 }
 
 .coordination-quarts-jour {
   display: grid;
-  gap: 0.75rem;
+  gap: 0.4rem;
   min-width: 0;
+  max-height: 520px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding-right: 2px;
 }
 
 .coordination-quarts-jour .coordination-carte {
-  padding: 0.65rem;
-  border-radius: 0.65rem;
+  padding: 0.5rem;
+  border-radius: 0.5rem;
   overflow-wrap: anywhere;
 }
 
 .coordination-quarts-jour .coordination-resume {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.5rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.3rem;
+  align-items: start;
 }
 
 .coordination-quarts-jour .coordination-resume h3 {
-  font-size: 0.95rem;
+  font-size: 0.82rem;
+  margin: 0;
 }
 
 .coordination-quarts-jour .coordination-resume p {
-  font-size: 0.8rem;
+  font-size: 0.72rem;
+  color: #60756d;
 }
 
 .coordination-quarts-jour .places {
@@ -91,13 +98,41 @@
   justify-self: start;
   width: auto;
   max-width: 100%;
-  padding-inline: 0.35rem;
+  padding: 0.15rem 0.35rem;
+  font-size: 0.68rem;
+}
+
+.coordination-actions-carte {
+  display: flex;
+  gap: 0.3rem;
+  margin-top: 0.3rem;
+}
+
+.coordination-actions-carte button {
+  min-height: 28px;
+  padding: 0 0.5rem;
+  font-size: 0.7rem;
+  border-radius: 6px;
+}
+
+.coordination-aucun-inscrit {
+  margin: 0.2rem 0 0;
+  font-size: 0.72rem;
+  color: #8a9f96;
+}
+
+.coordination-select-presence {
+  min-height: 26px !important;
+  padding: 0 0.3rem !important;
+  font-size: 0.7rem !important;
+  border-radius: 4px !important;
 }
 
 @media screen and (min-width: 901px) {
   .coordination-quarts-jour .coordination-inscription {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
+    font-size: 0.75rem;
   }
 
   .coordination-quarts-jour .coordination-editeur .deux-colonnes {
@@ -149,8 +184,9 @@
 
 .coordination-inscrits {
   display: grid;
-  gap: 0.25rem;
-  margin-block: 1rem;
+  gap: 0.15rem;
+  margin: 0.3rem 0 0;
+  font-size: 0.75rem;
 }
 
 .coordination-editeur {

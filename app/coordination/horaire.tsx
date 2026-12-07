@@ -388,56 +388,54 @@ export default function Horaire() {
                   <div className="coordination-resume">
                     <div>
                       <h3 id={`quart-${quart.id}`}>{quart.tache}</h3>
-                      <p>{quart.debut} à {quart.fin}</p>
+                      <p>{quart.debut} – {quart.fin}</p>
                     </div>
                     <span className={places > 0 ? `places coordination-a-combler` : "places"}>
-                      {places === 0 ? "Complet" : `${places} place${places === 1 ? "" : "s"} à combler`}
+                      {places === 0 ? "Complet" : `${places}/${quart.capacite}`}
                     </span>
                   </div>
 
-                    <div className="coordination-inscrits">
-                      <strong className="coordination-hors-impression">Bénévoles inscrits</strong>
-                      {!inscrits.length ? (
-                        <>
-                          <span className="coordination-hors-impression">Aucun pour le moment</span>
-                          <span className="coordination-impression-seulement">Aucun bénévole inscrit</span>
-                        </>
-                      ) : inscrits.map((personne) => {
-                        const inscription = quart.presences.find((item) => item.benevole_id === personne.id);
-                        return (
-                          <label className="coordination-inscription" key={personne.id}>
-                            <span>{personne.nom}</span>
-                            {inscription ? (
-                              <select
-                                className="coordination-hors-impression"
-                                aria-label={`Présence de ${personne.nom}`}
-                                disabled={!!brouillon || enregistrement}
-                                value={inscription.presence === null ? "" : String(inscription.presence)}
-                                onChange={(event) => enregistrerPresence(inscription,
-                                  event.target.value === "" ? null : event.target.value === "true")}
-                              >
-                                <option value="">Non confirmé</option>
-                                <option value="true" disabled={!quartTermine}>Présent</option>
-                                <option value="false" disabled={!quartTermine}>Absent</option>
-                              </select>
-                            ) : null}
-                          </label>
-                        );
-                             })}
-                           </div>
+                    {inscrits.length > 0 ? (
+                      <div className="coordination-inscrits">
+                        {inscrits.map((personne) => {
+                          const inscription = quart.presences.find((item) => item.benevole_id === personne.id);
+                          return (
+                            <label className="coordination-inscription" key={personne.id}>
+                              <span>{personne.nom}</span>
+                              {inscription ? (
+                                <select
+                                  className="coordination-hors-impression coordination-select-presence"
+                                  aria-label={`Présence de ${personne.nom}`}
+                                  disabled={!!brouillon || enregistrement}
+                                  value={inscription.presence === null ? "" : String(inscription.presence)}
+                                  onChange={(event) => enregistrerPresence(inscription,
+                                    event.target.value === "" ? null : event.target.value === "true")}
+                                >
+                                  <option value="">–</option>
+                                  <option value="true" disabled={!quartTermine}>P</option>
+                                  <option value="false" disabled={!quartTermine}>A</option>
+                                </select>
+                              ) : null}
+                            </label>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <p className="coordination-aucun-inscrit coordination-impression-seulement">Aucun bénévole</p>
+                    )}
 
-                  <div className="coordination-hors-impression">
-                    {!edition ? (
+                  {!edition ? (
+                    <div className="coordination-actions-carte coordination-hors-impression">
                       <button className="secondaire" type="button" onClick={() => modifierQuart(quart)} disabled={!!brouillon || enregistrement}>
                         Modifier
                       </button>
-                    ) : null}
-                    {!edition && !quart.benevoles.length ? (
-                      <button className="secondaire" type="button" onClick={() => supprimerQuart(quart)} disabled={!!brouillon || enregistrement}>
-                        Supprimer
-                      </button>
+                      {!quart.benevoles.length ? (
+                        <button className="secondaire" type="button" onClick={() => supprimerQuart(quart)} disabled={!!brouillon || enregistrement}>
+                          Suppr.
+                        </button>
                       ) : null}
-                  </div>
+                    </div>
+                  ) : null}
 
                   {edition ? (
                     <form className={`coordination-editeur coordination-hors-impression`} onSubmit={(event) => enregistrer(event, edition)}>
