@@ -194,7 +194,7 @@ export default function Home() {
     }
   };
 
-  const nouvelleInscription = () => {
+  const nouvelleInscription = useCallback(() => {
     setGestion(null);
     setPreuveActive(null);
     setEtatReprise("inactive");
@@ -203,7 +203,18 @@ export default function Home() {
     setCoordonnees(COORDONNEES_VIDES);
     setConfirmation(null);
     setMessage("");
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!confirmation) return;
+
+    const retourAccueil = window.setTimeout(() => {
+      nouvelleInscription();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }, 5000);
+
+    return () => window.clearTimeout(retourAccueil);
+  }, [confirmation, nouvelleInscription]);
 
   const sauvegarder = async (evenement: FormEvent<HTMLFormElement>) => {
     evenement.preventDefault();
@@ -345,6 +356,7 @@ export default function Home() {
             </article>
             <p className="note-confidentialite">
               Ton inscription a été enregistrée. Communique avec l’équipe pour la modifier.
+              Retour automatique à l’accueil dans 5 secondes.
             </p>
           </section>
         ) : null}
