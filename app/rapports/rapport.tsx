@@ -2,34 +2,7 @@
 
 import Link from "next/link";
 import { deconnecter } from "../connexion/actions";
-import { useEffect, useState } from "react";
-
-type Trimestre = {
-  id: string;
-  annee: number;
-  numero: 1 | 2 | 3 | 4;
-  libelle: string;
-};
-
-type TotalTrimestriel = {
-  numero: Trimestre["numero"];
-  totalHeures: number;
-  presencesConfirmees: number;
-};
-
-type ReponseRapport = {
-  annee: number;
-  trimestres: TotalTrimestriel[];
-};
-
-function trimestresPour(annee: number): Trimestre[] {
-  return [1, 2, 3, 4].map((numero) => ({
-    id: `${annee}-T${numero}`,
-    annee,
-    numero: numero as Trimestre["numero"],
-    libelle: `Trimestre ${numero} — ${annee}`,
-  }));
-}
+import { useState } from "react";
 
 const afficherHeures = (heures: number) =>
   new Intl.NumberFormat("fr-CA", {
@@ -38,9 +11,20 @@ const afficherHeures = (heures: number) =>
   }).format(heures);
 
 const echapperPDF = (texte: string) =>
-  texte.replaceAll("\\", "\\\\").replaceAll("(", "\\(").replaceAll(")", "\\)");
+  texte.normalize("NFD").replace(/\p{M}/gu, "").replace(/\s/g, " ")
+    .replaceAll("\\", "\\\\").replaceAll("(", "\\(").replaceAll(")", "\\)");
 
-const creerPDF = (trimestre: Trimestre, total: number) => {
+const NOMS_DES_MOIS = [
+  "janvier", "février", "mars", "avril", "mai", "juin",
+  "juillet", "août", "septembre", "octobre", "novembre", "décembre",
+];
+
+function nomDuMois(mois: string) {
+  const [annee, numero] = mois.split("-");
+  return `${NOMS_DES_MOIS[Number(numero) - 1]} ${annee}`;
+}
+
+const creerPDF = (periode: string, total: number) => {
   const contenu = [
     "BT",
     "/F1 24 Tf",
@@ -48,10 +32,10 @@ const creerPDF = (trimestre: Trimestre, total: number) => {
     `(${echapperPDF("Panier Solidaire")}) Tj`,
     "0 -42 Td",
     "/F1 18 Tf",
-    `(${echapperPDF("Rapport trimestriel des heures")}) Tj`,
+    `(${echapperPDF("Rapport des heures de benevolat")}) Tj`,
     "0 -52 Td",
     "/F1 13 Tf",
-    `(${echapperPDF(`Trimestre ${trimestre.numero} - ${trimestre.annee}`)}) Tj`,
+    `(${echapperPDF(periode)}) Tj`,
     "0 -44 Td",
     "/F1 28 Tf",
     `(${echapperPDF(`${afficherHeures(total).replace(",", ".")} heures`)}) Tj`,
@@ -67,7 +51,7 @@ const creerPDF = (trimestre: Trimestre, total: number) => {
     "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
     `<< /Length ${contenu.length} >>\nstream\n${contenu}\nendstream`,
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-    `<< /Title (${echapperPDF(`Rapport ${trimestre.id}`)}) /Author (${echapperPDF("Panier Solidaire")}) >>`,
+    `<< /Title (${echapperPDF(`Rapport ${periode}`)}) /Author (${echapperPDF("Panier Solidaire")}) >>`,
   ];
 
   let document = "%PDF-1.4\n";
@@ -90,90 +74,69 @@ const creerPDF = (trimestre: Trimestre, total: number) => {
   return new TextEncoder().encode(document);
 };
 
-export default function RapportsPage({ annee: anneeCourante, trimestreInitial }: { annee: number; trimestreInitial: number }) {
-  const [annee, setAnnee] = useState(anneeCourante);
-  const annees = Array.from({ length: Math.min(anneeCourante, 2100) - 2000 + 1 }, (_, index) => Math.min(anneeCourante, 2100) - index);
-  const TRIMESTRES = trimestresPour(annee);
-  const [trimestreId, setTrimestreId] = useState(`${annee}-T${trimestreInitial}`);
-  const [totaux, setTotaux] = useState<TotalTrimestriel[] | null>(null);
-  const [erreur, setErreur] = useState("");
-  const [message, setMessage] = useState("");
-  const [rafraichissement, setRafraichissement] = useState(0);
-  const [exportation, setExportation] = useState(false);
+export default function RapportsPage() {
+  const [periodePersonnalisee, setPeriodePersonnalisee] = useState(false);
+  const [moisDebut, setMoisDebut] = useState("");
+  const [moisFin, setMoisFin] = useState("");
+  const [totalPeriode, setTotalPeriode] = useState<number | null>(null);
+  const [erreurPeriode, setErreurPeriode] = useState("");
+  const [messagePeriode, setMessagePeriode] = useState("");
+  const [chargement, setChargement] = useState(false);
 
-  useEffect(() => {
-    const controleur = new AbortController();
+  const fin = periodePersonnalisee ? moisFin : moisDebut;
+  const periode = moisDebut && fin
+    ? moisDebut === fin ? nomDuMois(moisDebut) : `${nomDuMois(moisDebut)} à ${nomDuMois(fin)}`
+    : "";
 
-    const chargerRapport = async () => {
-      setErreur("");
-
-      try {
-        const reponse = await fetch(`/api/rapports/trimestriels?annee=${annee}`, {
-          cache: "no-store",
-          signal: controleur.signal,
-        });
-        const corps = (await reponse.json()) as ReponseRapport & { erreur?: string };
-
-        if (!reponse.ok || corps.annee !== annee || corps.trimestres?.length !== 4) {
-          throw new Error(corps.erreur ?? "Réponse invalide du serveur.");
-        }
-
-        if (!controleur.signal.aborted) setTotaux(corps.trimestres);
-      } catch (cause) {
-        if (controleur.signal.aborted || (cause instanceof DOMException && cause.name === "AbortError")) return;
-        setTotaux(null);
-        setErreur(
-          cause instanceof Error
-            ? cause.message
-            : "Impossible de charger le rapport trimestriel.",
-        );
-      }
-    };
-
-    void chargerRapport();
-    return () => controleur.abort();
-  }, [rafraichissement, annee]);
-
-  const trimestre =
-    TRIMESTRES.find((option) => option.id === trimestreId) ?? TRIMESTRES[0];
-  const total =
-    totaux?.find((option) => option.numero === trimestre.numero)?.totalHeures ?? 0;
-  const maximum = Math.max(...(totaux?.map((option) => option.totalHeures) ?? [0]), 1);
-  const chargement = !totaux && !erreur;
-
-  const telecharger = async () => {
-    if (!totaux || exportation) return;
-    setExportation(true);
-    setMessage("");
-
-    // Vérifier à nouveau la session avant chaque export.
+  async function chargerPeriode() {
+    setErreurPeriode("");
+    setMessagePeriode("");
+    setChargement(true);
     try {
-      const reponse = await fetch(`/api/rapports/trimestriels?annee=${trimestre.annee}`, { cache: "no-store" });
+
+      const parametres = new URLSearchParams({ debut: moisDebut, fin });
+      const reponse = await fetch(`/api/rapports/periode?${parametres}`, { cache: "no-store" });
+      const donnees = await reponse.json();
+
       if (!reponse.ok) {
-        setTotaux(null);
-        setErreur("Impossible de télécharger le rapport. Reconnectez-vous si nécessaire.");
-        return;
+        setTotalPeriode(null);
+        setErreurPeriode(donnees.erreur);
+        return null;
       }
-      const corps: ReponseRapport = await reponse.json();
-      if (corps.annee !== trimestre.annee) throw new Error("Rapport indisponible.");
-      const totalConfirme = corps.trimestres.find((option) => option.numero === trimestre.numero);
-      if (!totalConfirme) throw new Error("Rapport indisponible.");
-      setTotaux(corps.trimestres);
-      const fichier = creerPDF(trimestre, totalConfirme.totalHeures);
-      const url = URL.createObjectURL(new Blob([fichier], { type: "application/pdf" }));
-      const lien = document.createElement("a");
-      lien.href = url;
-      lien.download = `rapport-heures-${trimestre.id}.pdf`;
-      lien.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
-      setMessage(`Le rapport ${trimestre.id} a été généré.`);
+      setTotalPeriode(donnees.totalHeures);
+      return donnees.totalHeures;
+
     } catch {
-      setTotaux(null);
-      setErreur("Impossible de télécharger le rapport.");
+      setTotalPeriode(null);
+      setErreurPeriode("Impossible de charger le rapport.");
+      return null;
     } finally {
-      setExportation(false);
+      setChargement(false);
     }
-  };
+  }
+
+  async function telechargerPeriode() {
+    const total = await chargerPeriode();
+    if (total === null) {
+      return;
+    }
+
+    const fichier = creerPDF(periode, total);
+    const url = URL.createObjectURL(new Blob([fichier], { type: "application/pdf" }));
+    const lien = document.createElement("a");
+    lien.href = url;
+    lien.download = `rapport-heures-${moisDebut === fin ? moisDebut : `${moisDebut}-a-${fin}`}.pdf`;
+    lien.click();
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setMessagePeriode("Le rapport de " + periode + " a été généré.");
+  }
+
+  function effacerResultat() {
+    setTotalPeriode(null);
+    setMessagePeriode("");
+    setErreurPeriode("");
+  }
 
   return (
     <main>
@@ -197,121 +160,85 @@ export default function RapportsPage({ annee: anneeCourante, trimestreInitial }:
             <p className="surtitre">Espace direction</p>
             <h1>Rapport des heures de bénévolat.</h1>
             <p>
-              Consulte le total trimestriel et produis un document sans détail
-              nominatif pour les bailleurs de fonds.
+              Choisis une période, consulte le total des heures et produis un
+              document sans détail nominatif pour les bailleurs de fonds.
             </p>
           </div>
         </section>
 
-        <section className="panneau-rapport" aria-labelledby="rapport-trimestriel">
+        <section className="panneau-rapport" aria-labelledby="rapport-periode">
           <div className="controle-trimestre">
-            <label htmlFor="annee">Année</label>
+            <label htmlFor="type-periode">Période du rapport</label>
             <select
-              id="annee"
-              value={annee}
-              disabled={exportation}
+              id="type-periode"
+              value={periodePersonnalisee ? "personnalisee" : "mois"}
+              disabled={chargement}
               onChange={(event) => {
-                const nouvelleAnnee = Number(event.target.value);
-                if (nouvelleAnnee === annee) return;
-                setTotaux(null);
-                setErreur("");
-                setMessage("");
-                setTrimestreId(`${nouvelleAnnee}-T${trimestre.numero}`);
-                setAnnee(nouvelleAnnee);
+                setPeriodePersonnalisee(event.target.value === "personnalisee");
+                effacerResultat();
               }}
             >
-              {annees.map((option) => (
-                <option key={option} value={option}>{option}</option>
-              ))}
+              <option value="mois">Un mois</option>
+              <option value="personnalisee">Période personnalisée</option>
             </select>
-            <label htmlFor="trimestre">Période du rapport</label>
-            <select
-              id="trimestre"
-              value={trimestreId}
-              disabled={exportation}
+            <label htmlFor="mois-debut">{periodePersonnalisee ? "Mois de début" : "Mois"}</label>
+            <input
+              id="mois-debut"
+              type="month"
+              min="2000-01"
+              max="2099-12"
+              placeholder="AAAA-MM"
+              value={moisDebut}
+              disabled={chargement}
               onChange={(event) => {
-                setTrimestreId(event.target.value);
-                setMessage("");
+                setMoisDebut(event.target.value);
+                effacerResultat();
               }}
-            >
-              {TRIMESTRES.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.libelle}
-                </option>
-              ))}
-            </select>
+            />
+            {periodePersonnalisee ? (
+              <>
+                <label htmlFor="mois-fin">Mois de fin</label>
+                <input
+                  id="mois-fin"
+                  type="month"
+                  min={moisDebut || "2000-01"}
+                  max="2099-12"
+                  placeholder="AAAA-MM"
+                  value={moisFin}
+                  disabled={chargement}
+                  onChange={(event) => {
+                    setMoisFin(event.target.value);
+                    effacerResultat();
+                  }}
+                />
+              </>
+            ) : null}
+            <button className="secondaire" type="button" onClick={chargerPeriode} disabled={periode === "" || chargement}>
+              Calculer
+            </button>
           </div>
 
-          <div className="total-heures" aria-busy={chargement}>
-            <p>Total confirmé</p>
-            <h2 id="rapport-trimestriel">
-              {!totaux ? "—" : afficherHeures(total)} <span>heures</span>
+          <div className="total-heures" aria-live="polite">
+            <p>{totalPeriode === null ? "Total des heures confirmées" : `Total confirmé · ${periode}`}</p>
+            <h2 id="rapport-periode">
+              {totalPeriode === null ? "—" : afficherHeures(totalPeriode)} <span>heures</span>
             </h2>
-            <p>
-              Seules les présences confirmées du trimestre sélectionné sont
-              comptabilisées.
-            </p>
+            {periodePersonnalisee ? <p>Période de 12 mois maximum.</p> : null}
           </div>
 
-          <button
-            className="primaire bouton-pdf"
-            type="button"
-            onClick={telecharger}
-            disabled={!totaux || exportation}
-          >
-            {exportation ? "Téléchargement..." : "Télécharger le rapport PDF"}
+          <button className="primaire bouton-pdf" type="button" onClick={telechargerPeriode} disabled={periode === "" || chargement}>
+            Télécharger le rapport PDF de la période
           </button>
-          {erreur ? (
+          {erreurPeriode ? (
             <div className="etat-rapport" role="alert">
-              <p>{erreur}</p>
-              <button
-                className="secondaire"
-                type="button"
-                onClick={() => setRafraichissement((valeur) => valeur + 1)}
-              >
-                Réessayer
-              </button>
+              <p>{erreurPeriode}</p>
             </div>
           ) : null}
-          {message ? (
+          {messagePeriode ? (
             <p className="message" role="status">
-              {message}
+              {messagePeriode}
             </p>
           ) : null}
-        </section>
-
-        <section className="comparaison" aria-labelledby="comparaison-annuelle">
-          <div>
-            <p className="surtitre">Vue annuelle</p>
-            <h2 id="comparaison-annuelle">Comparaison des trimestres</h2>
-          </div>
-          <div className="barres" aria-busy={chargement}>
-            {TRIMESTRES.map((option) => {
-              const totalOption =
-                totaux?.find((totalTrimestre) => totalTrimestre.numero === option.numero)
-                  ?.totalHeures ?? 0;
-
-              return (
-                <button
-                  className={option.id === trimestreId ? "barre-active" : ""}
-                  type="button"
-                  key={option.id}
-                  disabled={exportation}
-                  onClick={() => {
-                    setTrimestreId(option.id);
-                    setMessage("");
-                  }}
-                  aria-label={`Afficher ${option.libelle}: ${totaux ? afficherHeures(totalOption) : "indisponible"} heures`}
-                >
-                  <span>T{option.numero}</span>
-                  <span className="rail-barre" aria-hidden="true">
-                    <span style={{ width: `${(totalOption / maximum) * 100}%` }} />
-                  </span>
-                  <strong>{!totaux ? "—" : afficherHeures(totalOption)} h</strong>
-                </button>
-              );
-            })}
-          </div>
           <p className="note-confidentialite">
             Le rapport exporté contient seulement la période et le total.
           </p>
