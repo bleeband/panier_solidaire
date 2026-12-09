@@ -38,6 +38,9 @@ yarn-error.log*
 # vercel
 .vercel
 
+# scripts de test temporaires
+/tmp/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
